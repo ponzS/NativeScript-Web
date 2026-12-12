@@ -1,45 +1,9 @@
 {
   "compilerOptions": {
-    "target": "ES2020",
-    "useDefineForClassFields": true,
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "experimentalDecorators": true,
-    "strict": true,
-    "jsx": "preserve",
-    "sourceMap": true,
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "esModuleInterop": true,
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
-    "skipLibCheck": true,
-    "noEmit": true,
-    "declaration": true,
-    "declarationMap": true,
-    "outDir": "./dist",
-    "rootDir": "./",
-    "types": ["vite/client", "node", "vue"],
-    "paths": {
-      "@nativescript/core": ["./core/types.ts"]
-    },
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext",
+    "strict": true, "skipLibCheck": true, "rootDir": "src", "outDir": "dist",
+    "types": ["node"], "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "declaration": true, "noEmitOnError": true
   },
-  "include": [
-    "core/**/*.ts",
-    "core/**/*.d.ts",
-    "core/**/*.vue",
-    "angular/**/*.ts",
-    "vue/**/*.ts",
-    "vue/**/*.vue",
-    "index.ts",
-    "env.d.ts"
-  ],
-  "references": [
-    {
-      "path": "./tsconfig.node.json"
-    }
-  ]
+  "include": ["src"]
 }

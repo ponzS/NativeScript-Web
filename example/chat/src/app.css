@@ -1,0 +1,220 @@
+.conversation {
+  background-color: #f3f4f8;
+  color: #19191c;
+}
+.top {
+  padding: 10 14 8;
+}
+.identity {
+  padding: 5 13 5 6;
+  background-color: #ffffff;
+  border-radius: 24;
+}
+.contact {
+  margin-left: 8;
+  font-size: 16;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.circle,
+.action {
+  width: 44;
+  height: 44;
+  vertical-align: middle;
+  horizontal-align: center;
+  border-radius: 22;
+}
+.circle {
+  background-color: white;
+}
+.timestamp {
+  font-size: 12;
+  color: #646975;
+  margin: 8 0 6;
+}
+.history {
+  padding: 0 14 12;
+}
+.separate {
+  margin-top: 16;
+}
+.compact {
+  margin-top: 4;
+}
+.bubble {
+  padding: 10 15;
+  font-size: 16;
+  border-radius: 20;
+}
+.incoming {
+  background-color: #e3e5eb;
+  color: #121418;
+  border-bottom-left-radius: 6;
+}
+.outgoing {
+  background-color: #19191b;
+  color: white;
+  border-bottom-right-radius: 6;
+}
+.audio {
+  padding: 7 14 7 8;
+}
+.duration {
+  font-size: 14;
+  color: white;
+  vertical-align: middle;
+}
+.photo {
+  border-radius: 18;
+}
+.with-photo {
+  margin-top: 4;
+}
+.dock {
+  padding: 8 14 16;
+}
+.composer,
+.attachment {
+  padding: 4;
+  background-color: #fff;
+  border-radius: 27;
+  border-width: 1;
+  border-color: #dddfe6;
+}
+.attachment {
+  padding: 8 10;
+  margin-bottom: 6;
+  border-radius: 18;
+}
+.thumb {
+  border-radius: 10;
+}
+.icon {
+  height: 44;
+  width: 44;
+  vertical-align: middle;
+  horizontal-align: center;
+}
+.draft {
+  background-color: transparent;
+  color: #19191b;
+  placeholder-color: #6a707b;
+  margin: 0;
+  padding: 10 4;
+  border-width: 0;
+  min-height: 44;
+  font-size: 16;
+  vertical-align: middle;
+}
+.action {
+  background-color: transparent;
+}
+.send {
+  background-color: #1968db;
+}
+.send.active {
+  background-color: #c53837;
+}
+.voice {
+  color: #195ab4;
+  font-weight: 600;
+  vertical-align: middle;
+  min-height: 44;
+}
+.voice.active,
+.notice {
+  color: #ae3028;
+}
+.notice {
+  padding: 6 8;
+  font-size: 13;
+}
+.viewer {
+  background-color: rgba(0, 0, 0, 0.96);
+}
+.dismiss {
+  color: white;
+  font-size: 16;
+  padding: 22;
+}
+.ns-dark.conversation,
+.ns-dark .conversation {
+  background-color: #0e0e10;
+  color: #fafafa;
+}
+.ns-dark .composer,
+.ns-dark .attachment,
+.ns-dark .identity,
+.ns-dark .circle,
+.ns-dark .incoming {
+  background-color: #292a2f;
+  color: #fff;
+  border-color: #393a40;
+}
+.ns-dark .outgoing {
+  background-color: #255bb5;
+}
+.ns-dark .draft {
+  color: white;
+  placeholder-color: #acb1bc;
+}
+.ns-dark .timestamp {
+  color: #a3a7b2;
+}
+.ns-dark .notice {
+  color: #ff9d93;
+}
+.ns-dark .voice {
+  color: #a0c6ff;
+}
+.ns-web .chat-width {
+  width: 100%;
+  max-width: 760px;
+  justify-self: center;
+}
+.ns-web .history {
+  min-height: 100%;
+  justify-content: flex-end;
+}
+.ns-web .bubble {
+  line-height: 1.48;
+}
+.ns-web .incoming,
+.ns-web .outgoing {
+  max-width: 460px;
+}
+.ns-web .composer,
+.ns-web .identity,
+.ns-web .circle {
+  box-shadow: 0 2px 10px rgba(12, 20, 40, 0.045);
+}
+.ns-web .draft {
+  field-sizing: content;
+  max-height: 136px;
+  outline: none;
+  line-height: 24px;
+}
+.ns-web .composer:focus-within {
+  border-color: #7a9ad0;
+}
+.ns-web .voice {
+  touch-action: none;
+  user-select: none;
+}
+.ns-web .icon {
+  place-items: center;
+}
+.ns-web .viewer {
+  z-index: 2;
+}
+.ns-web .audio,
+.ns-web .action,
+.ns-web .circle {
+  place-items: center;
+}
+.ns-web .photo {
+  cursor: zoom-in;
+}
+.ns-web .send {
+  transition: background-color 150ms ease-out;
+}

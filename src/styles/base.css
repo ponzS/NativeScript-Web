@@ -1,0 +1,153 @@
+@layer ns-layout, ns-theme;
+@layer ns-layout {
+  .ns-root {
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    isolation: isolate;
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+  .ns-root [data-ns] {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    flex-shrink: 0;
+    --ns-horizontal: stretch;
+    --ns-vertical: stretch;
+  }
+  .ns-root [hidden] {
+    display: none !important;
+  }
+  .ns-root dialog[data-fullscreen] {
+    box-sizing: border-box;
+    height: 100dvh;
+    width: 100%;
+    max-height: none;
+    max-width: none;
+    border: 0;
+    margin: 0;
+  }
+  .ns-root dialog[data-fullscreen] > [data-ns],
+  .ns-root > [data-ns],
+  [data-ns='Frame'] > [data-ns='Page'] {
+    width: 100%;
+    height: 100%;
+  }
+  [data-ns='Page'] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  [data-ns='Page'] > :not([data-ns='ActionBar']) {
+    grid-row: 2;
+  }
+  [data-ns='ActionBar'] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    grid-row: 1;
+  }
+  [data-ns='ActionBar'] > [role='heading'] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+  [data-ns='GridLayout'],
+  [data-ns='RootLayout'],
+  [data-ns='ContentView'],
+  [data-ns='TabViewItem'],
+  [data-ns='DockLayout'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  :is([data-ns='GridLayout'], [data-ns='RootLayout']) > [data-ns] {
+    grid-area: 1/1;
+  }
+  [data-ns='AbsoluteLayout'] {
+    position: relative;
+  }
+  [data-ns='AbsoluteLayout'] > [data-ns] {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  [data-ns='StackLayout'],
+  [data-ns='Repeater'] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-ns='StackLayout']:not([data-orientation='horizontal']) > [data-ns] {
+    align-self: var(--ns-horizontal);
+  }
+  [data-ns='StackLayout'][data-orientation='horizontal'] {
+    flex-direction: row;
+  }
+  [data-ns='StackLayout'][data-orientation='horizontal'] > [data-ns] {
+    align-self: var(--ns-vertical);
+  }
+  [data-ns='FlexboxLayout'],
+  [data-ns='WrapLayout'] {
+    display: flex;
+  }
+  [data-ns='WrapLayout'] {
+    flex-wrap: wrap;
+    align-content: start;
+  }
+  [data-ns='WrapLayout'][data-orientation='vertical'] {
+    flex-direction: column;
+  }
+  [data-ns='ScrollView'],
+  [data-ns='ListView'] {
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+  }
+  [data-ns='ScrollView'][data-orientation='horizontal'] > [data-ns] {
+    width: max-content;
+  }
+  [data-ns='ProxyViewContainer'] {
+    display: contents;
+  }
+  [data-ns='Image'] {
+    object-fit: contain;
+    max-width: 100%;
+    display: block;
+  }
+  [data-ns='Label'] {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    align-content: center;
+  }
+  [data-ns='TabView'] {
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  [data-ns='TabView'] > nav,
+  [data-ns='SegmentedBar'] {
+    display: flex;
+  }
+  :is([data-ns='TabView'] > nav, [data-ns='SegmentedBar']) > button {
+    flex: 1;
+  }
+  .ns-root :is(input, textarea, select, button) {
+    font: inherit;
+    box-sizing: border-box;
+  }
+  .ns-root textarea {
+    resize: none;
+  }
+  .ns-root progress,
+  .ns-root iframe {
+    width: 100%;
+    border: none;
+  }
+}

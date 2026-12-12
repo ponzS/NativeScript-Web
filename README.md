@@ -1,264 +1,109 @@
-# NativeScript for Web
+# NativeScript Web
 
-中文: [README_ZH.md](README_ZH.md)
+English · [简体中文](https://github.com/ponzS/NativeScript-Web/blob/main/README_ZH.md)
 
-[![npm](https://img.shields.io/npm/v/nativescript-web-adapter.svg?logo=npm&label=npm)](https://www.npmjs.com/package/nativescript-web-adapter)
-[![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/ns-web.svg?logo=npm&label=npm)](https://www.npmjs.com/package/ns-web)
+[![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/ponzS/NativeScript-Web/blob/main/LICENSE)
 
-This project is a “web adapter” for NativeScript apps. It can transform native app code into a Web project that runs in the browser (generated under `platforms/<framework>/`).
+Run your NativeScript Vue app on **iOS, Android and the Web** from one codebase. Keep your existing entry point, Vue components and styles. There’s no separate Web project to maintain.
 
----
+[![The same Local Chat conversation with a lake photo and a voice message on iOS, Android and Web, from left to right](https://raw.githubusercontent.com/ponzS/NativeScript-Web/main/docs/images/chat-comparison.png)](https://github.com/ponzS/NativeScript-Web/tree/main/example/chat)
 
-## Quick Start
+The [Local Chat example](https://github.com/ponzS/NativeScript-Web/tree/main/example/chat) above uses the same Vue page on an iPhone simulator, an Android emulator and Chromium. Explore the [control gallery](https://github.com/ponzS/NativeScript-Web/tree/main/example/components) to compare 36 interactive examples across platforms.
 
-```bash
-npm install nativescript-web-adapter
+## Installation
+
+From the root of an existing NativeScript Vue project, install the CLI as a development dependency:
+
+```sh
+npm install -D ns-web
 ```
 
-Generate the web template – install dependencies – run the web project:
+Use Node.js 22.12+ or 24 LTS. Tested with `nativescript-vue` 3.1.3 and `@nativescript/core` 9.1.4. You don’t need a mobile SDK to run the Web build.
 
-vue (dev server)
+## Usage
 
-```bash
-npx ns-web vue
+Start the development server and open the app in your browser:
+
+```sh
+npx ns-web dev
 ```
 
-angular (build)
+The CLI reads `package.json` and `nativescript.config.ts` to find your app. Changes to Vue templates and styles update in the browser. No `index.html` or Vite configuration is required.
 
-```bash
-npx ns-web angular
-```
+Build and preview a static site:
 
-auto (build, detects framework from the project)
-
-```bash
+```sh
 npx ns-web build
+npx ns-web preview
 ```
 
-nuxt
+Deploy the contents of `dist/web/` over HTTP(S). The default relative base also works under a subdirectory. Use a dedicated output directory: builds do not clear unrelated files.
 
-```bash
-npx ns-web nuxt
+| Command | Purpose |
+| --- | --- |
+| `npx ns-web dev --port 8080 --no-open` | Use a specific port without opening the browser. |
+| `npx ns-web dev --host` | Allow devices on your local network to connect. |
+| `npx ns-web build --out-dir dist/site --base /app/` | Set the output directory and deployment URL prefix. |
+| `npx ns-web doctor` | Check the production module graph without writing files. This does not execute native APIs. |
+
+### Styling
+
+Controls have light and dark defaults. Override one property without losing the others. Use `.ns-web` for browser-only rules, just as you would use `.ns-ios` or `.ns-android` for native styles.
+
+```css
+Button { background-color: #3754b5; }
+.ns-web .conversation { max-width: 760px; }
+.ns-web.ns-dark .incoming { background-color: #292a2f; }
 ```
 
-iOS
+Scoped Vue styles work too. `--theme ios` and `--theme android` preview different proportions without changing the platform. `--theme unstyled` keeps layout rules but removes the default control theme.
 
-```bash
-ns run ios
+### Native plugins and configuration
+
+If a plugin has no browser implementation, put the native import in `services.ts` and provide the same interface in `services.web.ts`. Import `./services` from your shared component. The Web build selects the `.web.ts` file first. See how [Local Chat handles media and SQLite](https://github.com/ponzS/NativeScript-Web/tree/main/example/chat/src).
+
+For a nonstandard project, you can add `ns-web.config.ts`:
+
+```ts
+import { defineConfig } from 'ns-web'
+
+export default defineConfig({
+  entry: 'src/app.ts',
+  outDir: 'dist/web',
+  base: './',
+  theme: 'web',
+  server: { port: 5173, open: false },
+  aliases: { '@nativescript/example': './src/example.web.ts' }
+})
 ```
 
-Android
+## How it works
 
-```bash
-ns run android
+1. **Vite loads the existing app.** The CLI provides an HTML shell and startup module in memory. It doesn’t rewrite your source files or generate a second project.
+2. **The official NativeScript Vue renderer creates views.** Native builds still use NativeScript Core. For Web, Vite resolves supported `@nativescript/core` imports in both your app and the renderer to a TypeScript implementation. `__WEB__` is true; `__IOS__`, `__APPLE__` and `__ANDROID__` are false.
+3. **The browser renders the views.** A `Button` uses an HTML button, `GridLayout` uses CSS Grid, and `ListView` reuses a window of rows. The Web runtime maps browser events back to NativeScript events such as `tap` and `textChange`.
+
+### Compatibility
+
+The runtime covers a subset of NativeScript Core. Lists use fixed-height rows (48 by default). Browser history follows the live `Frame` stack but cannot recreate arbitrary Vue components after a reload. `HtmlView` supports a restricted set of formatting tags, and `WebView` uses a sandboxed iframe without scripts. Native-only SDKs and platform materials require explicit Web alternatives.
+
+See the [design document](https://github.com/ponzS/NativeScript-Web/blob/main/docs/design.md) and [example setup](https://github.com/ponzS/NativeScript-Web/tree/main/example) for details.
+
+### Running the repository tests
+
+```sh
+npm ci
+npm test
+npm --prefix example/components ci
+npm --prefix example/chat ci
+npx playwright install chromium webkit
+npm run test:browser
+BROWSER_ENGINE=webkit npm run test:browser
 ```
 
-## Table of Contents
+The browser tests run both production apps under a subdirectory and a development fixture with hot updates. They use simulated microphone input. Set `CHROMIUM_PATH` to use an existing Chromium executable.
 
-- Background & Goals
-- Tech Stack & Dependencies
-- Native Side (NativeScript)
-- Web Side (Generated Vue Project)
-- Web Adapter (Generator & Package)
-- Run & Build
-- Transformation & Adaptation Rules (Detailed)
-- Styles & Tailwind Configuration
-- Types & TS Configuration
-- HMR (Hot Module Replacement)
-- FAQ & Limitations
-- Improvements & Upgrade Suggestions
+## License
 
----
-
-## Background & Goals
-
-- Provide a native app example using `nativescript-vue` + `@nativescript/vite`, showcasing development and HMR on iOS/Android.
-- Provide a “web adapter” (local package `nativescript-web-adapter`) that scans and transforms the project's `src/` code to generate a Web application that runs in the browser (Vue or Angular), enabling quick preview and collaboration on desktop browsers.
-- The generated Web project lives in `platforms/<framework>/` with its own Vite config, dependencies, and entry files, without affecting the native side.
-
----
-
-## Tech Stack & Dependencies
-
-- Native side (NativeScript):
-  - `nativescript-vue@3.0.1` (uses `patch-package` to inject HMR helpers)
-  - `@nativescript/core@alpha`, `@nativescript/vite@^0.0.1-alpha.7` (NativeScript v9 prerelease)
-  - Example native plugins: `@triniwiz/nativescript-image-cache-it`, `@valor/nativescript-websockets`, `nativescript-inappbrowser`
-- Web side (generated project):
-  - `vue@^3.4`, `vue-router@^4.2`
-  - `vite@^5`, `@vitejs/plugin-vue@^5`
-  - `tailwindcss@^3.4`, `postcss`, `autoprefixer`
-- Adapter package (local):
-  - `nativescript-web-adapter/` uses Vite library mode to build UMD/ESM, with built-in generator scripts and a simple CLI.
-
----
-
-## Native Side (NativeScript)
-
-- Entry `src/app.ts`:
-  - Starts the native app via `createApp(Home).start()` from `nativescript-vue`.
-  - Registers the native element `ImageCacheIt`.
-  - On Android, uses `Application.on(Application.launchEvent)` to adjust system status/navigation bar styles.
-- Page `src/components/Home.vue`:
-  - Uses NS layouts and components such as `Frame/Page/ActionBar/GridLayout/Label/Button/ImageCacheIt`.
-  - Uses `@tap` to open native links (iOS uses `UIApplication.openURL`, Android uses `Intent`).
-  - Maintains a simple counter in `mounted/unmounted` to demonstrate HMR and state refresh.
-- Global init `src/globals.ts`:
-  - Defines touch animations (iOS: `UIView.animate`, Android: `View.animate`), replaced by a no‑op shim on the Web side.
-- Native Vite config `vite.config.ts`:
-  - `export default defineConfig(({ mode }) => mergeConfig(vueConfig({ mode }), {}))` merges the NS official Vite template to support HMR and build.
-- Tailwind & styles:
-  - `src/app.css` defines theme colors and gradient classes (`gradient-purple/gradient-light-purple`), and sets the `ActionBar` primary color.
-  - `tailwind.config.js` uses `darkMode: ["class", ".ns-dark"]` and disables `preflight` (matching native rendering).
-
----
-
-## Web Side (Generated Web Project)
-
-- Output location:
-  - Vue: `platforms/vue/`
-  - Angular: `platforms/angular/`
-- Example structure:
-
-```
-platforms/vue/
-  package.json          # generated (includes vue + vue-router)
-  vite.config.ts        # generated (server.port = 3005, strictPort = true)
-  index.html
-  postcss.config.js
-  tailwind.config.js
-  src/
-    App.vue             # root component (<router-view />)
-    app.ts              # entry (register adapter web components, mount '#app')
-    router/index.ts     # default route (Home)
-    globals.ts          # web shim: initGlobals() no-op
-    components/
-      Home.vue          # copied and transformed from native
-      websfc/           # adapter web components (ActionBar/Page/Frame)
-    composables/
-      websfc/           # adapter composables (useActionBar/usePage/useFrame)
-```
-
-Angular platform uses `platforms/angular/` and keeps the same `src/components/websfc` + `src/composables/websfc` structure, but the entry is `src/main.ts` and the HTML root is `<ns-app></ns-app>`.
-
-- Default dev URL: `http://localhost:3005/` (if the port is taken, it fails directly; set `strictPort` to `false` in `vite.config.ts` to enable fallback).
-
----
-
-## Web Adapter (Generator & Package)
-
-- Location: `nativescript-web-adapter/`
-- Key files:
-  - `tools/create-web-platform.cjs`: generation script (copy, transform, write templates).
-  - `core/components/*.vue`: web SFC containers (`ActionBar/Page/Frame`).
-  - `core/composables/*.ts`: composables (`useActionBar/usePage/useFrame`).
-  - `core/types.ts`: component type aliases and composable type exports.
-  - `index.ts`: adapter installer (`install(app)` registers components and attaches `$ns`).
-  - `vite.config.ts`: library mode build (`external: ['vue']`, outputs UMD/ESM).
-- CLI: `tools/cli.cjs`
-  - Local command: `node nativescript-web-adapter/tools/cli.cjs init`
-  - Includes a `create:web` NPM script (for the root project to call).
-
----
-
-## Run & Build
-
-- Native side (with HMR):
-  - `npm run dev:ios`: run Vite (port `5173`) and NS iOS debug in parallel.
-  - `npm run dev:android`: run Vite and NS Android debug in parallel.
-  - `npm run ios` / `npm run android`: use `ns debug` for debugging builds.
-- Generate and run the Web project:
-  - Vue dev server: `npx ns-web vue`
-  - Angular build: `npx ns-web angular`
-  - Auto build (detects framework): `npx ns-web build`
-
----
-
-## Transformation & Adaptation Rules (Detailed)
-
-The generator’s `transformContent()` currently performs only necessary code‑level replacements and no longer replaces NS tags in SFC templates with native HTML tags; the UI is handled by custom web components.
-
-- Import replacements and removals:
-  - `from 'nativescript-vue'` → `from 'vue'`
-  - Remove `import ... from '@nativescript/core'` (the web build does not load the native runtime)
-  - Remove `import ... from '@nativescript/web-adapter'` (the generated web project uses local components directly)
-- Platform declarations and native calls cleanup:
-  - Remove common native declarations (e.g., `declare var com;`).
-  - Remove `Application.on(...)` and similar platform event registrations (including those with `__ANDROID__` or `Application.launchEvent`).
-- Template retains NS tags:
-  - Components kept and registered on the Web: `ActionBar/Page/Frame/StackLayout/GridLayout/FlexboxLayout/WrapLayout/ScrollView/Label/Button/Image/HtmlView/ImageCacheIt`.
-  - Special downgrade: `ImageCacheIt` is implemented as a simple `<img>` on the Web (also provided as a web component of the same name for consistent usage).
-- Unified native link opening logic:
-  - Replace the example `enterNow(...)` with the browser implementation: `window.open('https://viteconf.amsterdam', '_blank')`.
-- Other cleanup:
-  - Remove lines involving `android.*`, `UIApplication`, `NSURL`, `NSDictionary`, `intent`, etc.
-  - Remove leftover `else { ... }` native branch blocks.
-  - Comment out `registerElement(...)` (not needed on the Web).
-- Special file handling:
-  - Replace `globals.ts` with a no‑op shim: `export function initGlobals() { /* web shim: no-op */ }`.
-
-> Tip: The current transformation is regex‑driven and covers common patterns. For complex conditional branches, dynamic templates, and advanced native APIs, consider moving to TypeScript/Vue SFC AST‑based transformations to improve accuracy and maintainability.
-
----
-
-## Styles & Tailwind Configuration
-
-- Native side:
-  - `src/app.css` uses `@tailwind base/components/utilities` and defines theme styles and gradient backgrounds.
-  - `tailwind.config.js`:
-    - `content: ["./src/**/*.{css,vue,ts,tsx}"]`
-    - `darkMode: ["class", ".ns-dark"]`
-    - `corePlugins.preflight: false` (disables browser preset resets)
-- Web side (generated):
-  - `tailwind.config.js` scans `./index.html` and `./src/**/*.{vue,js,ts,jsx,tsx}` and uses standard browser presets.
-  - `postcss.config.js`: enables `tailwindcss` and `autoprefixer`.
-
----
-
-## Types & TS Configuration
-
-- Root `tsconfig.json`:
-  - `strict: true`, target and module set to `esnext`.
-  - Path aliases: `~/*`, `@/*` → `src/*`.
-  - `vueCompilerOptions.lib = "nativescript-vue"` instructs SFC compilation for the NS environment.
-- Type declarations:
-  - Native side `types/shims.vue.d.ts`: points `*.vue` types to `nativescript-vue`’s `DefineComponent`.
-  - Adapter side `core/env.d.ts`: points `*.vue` types to `vue`’s `DefineComponent`, consistent with browser compilation.
-- Adapter `core/types.ts`: provides type aliases for `ActionBar/Page/Frame` components and exports state types for `useActionBar/usePage/useFrame`.
-
----
-
-## HMR (Hot Module Replacement)
-
-- Native side:
-  - Uses `@nativescript/vite` with `vite serve -- --env.hmr` to establish an HMR channel, pushing changes to the device.
-  - `patches/nativescript-vue+3.0.1.patch` injects within `app.start`: `globalThis.__NS_VUE_APP__ = app`, helping restore state in deep navigation stacks (e.g., when returning during HMR).
-- Web side:
-  - Vue Vite (`platforms/vue/vite.config.ts`) runs on port `3005`.
-  - Angular Vite (`platforms/angular/vite.config.ts`) runs on port `3006`.
-
----
-
-## FAQ & Limitations
-
-- Native APIs & plugins:
-  - Complex native interactions (platform‑specific modules, system services) cannot be automatically converted to the Web. They require manual replacement or browser fallback implementations (e.g., `InAppBrowser` → `window.open` wrapper).
-- Layout & semantic mapping is limited:
-  - Basic web components are provided (`ActionBar/Page/Frame/Grid/Stack/Flex/Wrap/Scroll/Label/Button/Image/HtmlView/ImageCacheIt`). More detailed property‑to‑style mappings will be added later (e.g., `flexDirection/row`, grid rows/columns).
-- Regex‑driven transformation:
-  - Edge cases may exist for complex code and templates. Gradually moving to AST‑level transformation is recommended.
-- Generator templates:
-  - The generator writes framework-specific Vite templates and copies adapter components/composables into `src/components/websfc` and `src/composables/websfc`.
-
----
-
-## Improvements & Upgrade Suggestions
-
-1. Transformation engine upgrade:
-   - Replace regex with TypeScript and Vue SFC AST to precisely handle imports, calls, templates, and directive mappings.
-2. Global initialization & animations:
-   - Provide optional web animation implementations (CSS transitions/GSAP) for `globals.ts` to keep interaction behavior consistent.
-3. Tests & validation:
-   - Add unit tests and e2e tests for transformation rules and template generation to ensure stability across different project structures.
-
----
+NativeScript Web is released under the [MIT License](https://github.com/ponzS/NativeScript-Web/blob/main/LICENSE). You may use, modify and distribute it, including commercially, provided you retain the copyright and permission notices. The software is provided without warranty.

@@ -3,6 +3,10 @@ hooks/
 node_modules/
 platforms/
 .ns-vite-build/
+dist/
+*.tgz
+.ns-web/
+test-results/
 
 # Logs
 logs

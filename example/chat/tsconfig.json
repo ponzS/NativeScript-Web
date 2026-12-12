@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["dom", "ESNext"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "paths": { "~/*": ["./src/*"], "@/*": ["./src/*"] }
+  },
+  "include": ["src", "types"],
+  "exclude": ["platforms", "node_modules", "dist"]
+}
