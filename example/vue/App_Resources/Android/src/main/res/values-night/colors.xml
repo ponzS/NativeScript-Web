@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ns_primary">#202227</color>
+    <color name="ns_primaryDark">#101114</color>
+    <color name="ns_accent">#91BDFF</color>
+</resources>

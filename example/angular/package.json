@@ -1,0 +1,36 @@
+{
+  "name": "ns-web-angular",
+  "private": true,
+  "version": "1.0.0",
+  "main": "src/main.ts",
+  "scripts": {
+    "dev": "ns-web dev",
+    "build": "ns-web build"
+  },
+  "dependencies": {
+    "@angular/animations": "~22.0.0",
+    "@angular/common": "~22.0.0",
+    "@angular/compiler": "~22.0.0",
+    "@angular/core": "~22.0.0",
+    "@angular/forms": "~22.0.0",
+    "@angular/platform-browser": "~22.0.0",
+    "@angular/platform-browser-dynamic": "~22.0.0",
+    "@angular/router": "~22.0.0",
+    "@nativescript/angular": "~22.0.0",
+    "@nativescript/core": "9.1.4",
+    "rxjs": "~7.8.0",
+    "zone.js": "~0.16.0"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "~22.0.0",
+    "@angular/compiler-cli": "~22.0.0",
+    "@nativescript/types": "^9.0.0",
+    "@nativescript/webpack": "5.0.43",
+    "@ngtools/webpack": "~22.0.0",
+    "typescript": "~6.0.0",
+    "ns-web": "file:../..",
+    "@nativescript/ios": "9.1.1",
+    "@nativescript/android": "9.1.3",
+    "@types/node": "^24.0.0"
+  }
+}

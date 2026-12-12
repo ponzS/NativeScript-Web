@@ -129,6 +129,25 @@
   .ns-root [role='switch']:checked::after {
     transform: translateX(20px);
   }
+  .ns-root [data-ns='Progress'] {
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--ns-panel);
+  }
+  .ns-root [data-ns='Progress']::-webkit-progress-bar {
+    background: var(--ns-panel);
+  }
+  .ns-root [data-ns='Progress']::-webkit-progress-value {
+    background: var(--ns-accent);
+    border-radius: inherit;
+  }
+  .ns-root [data-ns='Progress']::-moz-progress-bar {
+    background: var(--ns-accent);
+    border-radius: inherit;
+  }
   .ns-root [data-ns='ActivityIndicator'] {
     appearance: none;
     display: block;

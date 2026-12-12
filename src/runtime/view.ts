@@ -1,6 +1,7 @@
 import { Observable } from './observable.js'
+import { Binding, type BindingOptions } from './binding.js'
 import { bindPointer, needsPointer, GestureTypes } from '../platform/gestures.js'
-import { cssValue, tracks } from '../styles/values.js'
+import { cssValue, tracks, viewTypes } from '../styles/values.js'
 
 const styleKeys = new Set(
   'color background backgroundColor backgroundImage backgroundSize font fontFamily fontSize fontWeight fontStyle lineHeight letterSpacing textAlignment textAlign textDecoration textTransform whiteSpace textWrap opacity boxShadow width height minWidth minHeight maxWidth maxHeight margin marginTop marginRight marginBottom marginLeft padding paddingTop paddingRight paddingBottom paddingLeft borderWidth borderColor borderRadius borderTopWidth borderBottomWidth borderLeftWidth borderRightWidth borderTopColor borderBottomColor borderLeftColor borderRightColor borderTopLeftRadius borderTopRightRadius borderBottomLeftRadius borderBottomRightRadius horizontalAlignment verticalAlignment horizontalAlign verticalAlign left top zIndex flexGrow flexShrink flexBasis order flexDirection flexWrap alignItems alignContent alignSelf justifyContent gap rowGap columnGap'.split(
@@ -24,7 +25,7 @@ const flags = new Set([
   'accessibilityHidden',
 ])
 const propertyKeys = new Set(
-  'class className id text hint html src stretch orientation rows columns row col column rowSpan colSpan columnSpan dock title value maxValue minValue selectedIndex accessibilityLabel accessibilityHint accessibilityRole accessibilityIdentifier automationText visibility keyboardType returnKeyType maxLength date time minDate maxDate year month day hour minute rowHeight icon url translateX translateY scaleX scaleY rotate'.split(
+  'class className id text hint html src stretch orientation rows columns row col column rowSpan colSpan columnSpan dock title value maxValue minValue selectedIndex accessibilityLabel accessibilityHint accessibilityRole accessibilityIdentifier automationText visibility keyboardType autocapitalizationType updateTextTrigger returnKeyType maxLength date time minDate maxDate year month day hour minute rowHeight icon url translateX translateY scaleX scaleY rotate'.split(
     ' ',
   ),
 )
@@ -56,6 +57,10 @@ export function bool(v: unknown) {
   return v !== false && v !== 'false' && v != null && v !== 0
 }
 export const kebabToCamel = (s: string) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase())
+import { unsetValue } from '@nativescript/core/ui/core/properties/property-shared.js'
+import { Animation, type AnimationOptions } from './animation.js'
+export { unsetValue }
+export const _rootModalViews: View[] = []
 const views = new WeakMap<HTMLElement, View>()
 export const viewFor = (el: HTMLElement) => views.get(el)
 export class View extends Observable {
@@ -78,7 +83,10 @@ export class View extends Observable {
   private styles: Record<string, any>
   constructor(tag = 'div') {
     super()
-    this.typeName = this.constructor.name
+    let proto = Object.getPrototypeOf(this)
+    while (!viewTypes.has(proto.constructor.name) && proto !== View.prototype)
+      proto = Object.getPrototypeOf(proto)
+    this.typeName = proto.constructor.name
     const element = (this.element = document.createElement(tag))
     element.dataset.ns = this.typeName
     // NativeScript Vue writes both dynamic attributes and scoped-style IDs directly on a View.
@@ -121,6 +129,13 @@ export class View extends Observable {
     element.addEventListener('blur', () => self.emit('blur'))
     return self
   }
+  // DOMiNATIVE and other View subclasses can use super.className, which bypasses the instance Proxy.
+  get className(): string {
+    return this.element.className
+  }
+  set className(value: string) {
+    this.assign('className', value)
+  }
   get nativeView() {
     return this.element
   }
@@ -140,6 +155,7 @@ export class View extends Observable {
     else super.set(key, value)
   }
   private assign(key: string, value: any, style = false) {
+    if (value === unsetValue) value = undefined
     if (flags.has(key) && value != null) value = bool(value)
     const oldValue = this.values[key] ?? defaults[key]
     if (Object.is(this.values[key], value) && value !== undefined) return
@@ -293,6 +309,36 @@ export class View extends Observable {
     super.on(name, fn, ctx, once)
     if (this.isLoaded) this.syncListeners()
   }
+  private context?: unknown
+  private bindings?: Map<string, { binding: Binding; inherited: boolean }>
+  get bindingContext(): unknown {
+    return this.context === undefined ? this.parent?.bindingContext : this.context
+  }
+  set bindingContext(context: unknown) {
+    const old = this.bindingContext
+    this.context = context
+    this.updateContext(old)
+  }
+  private updateContext(old: unknown) {
+    const value = this.bindingContext
+    if (Object.is(old, value)) return
+    this.bindings?.forEach((record) => {
+      if (record.inherited) record.binding.bind(value)
+    })
+    this.emit('bindingContextChange', { value, oldValue: old, propertyName: 'bindingContext' })
+    for (const child of this.children) if (child.context === undefined) child.updateContext(old)
+  }
+  bind(options: BindingOptions, source?: unknown) {
+    this.unbind(options.targetProperty)
+    const binding = new Binding(this, options)
+    this.bindings ??= new Map()
+    this.bindings.set(options.targetProperty, { binding, inherited: source === undefined })
+    binding.bind(source === undefined ? this.bindingContext : source)
+  }
+  unbind(property: string) {
+    this.bindings?.get(property)?.binding.unbind()
+    this.bindings?.delete(property)
+  }
   get page(): View | undefined {
     return this.typeName === 'Page' ? this : this.parent?.page
   }
@@ -312,6 +358,7 @@ export class View extends Observable {
     this.element.insertBefore(child.element, this.children[i]?.element ?? null)
     this.children.splice(i, 0, child)
     child.parent = this
+    if (child.context === undefined && this.bindingContext !== undefined) child.updateContext(undefined)
     this.layoutChildren()
     if (this.isLoaded) child.load()
   }
@@ -321,6 +368,8 @@ export class View extends Observable {
     child.unload()
     this.children.splice(i, 1)
     child.parent = undefined
+    if (child.context === undefined && this.bindingContext !== undefined)
+      child.updateContext(this.bindingContext)
     child.element.remove()
     this.layoutChildren()
   }
@@ -362,6 +411,8 @@ export class View extends Observable {
   }
   dispose() {
     this.modal?.closeModal()
+    this.bindings?.forEach((record) => record.binding.unbind())
+    this.bindings?.clear()
     this.unload()
     for (const child of this.children) child.dispose()
     this.emit('disposeNativeView')
@@ -393,33 +444,20 @@ export class View extends Observable {
   dismissSoftInput() {
     this.element.blur()
   }
-  async animate(opts: {
-    duration?: number
-    opacity?: number
-    scale?: { x: number; y: number }
-    translate?: { x: number; y: number }
-    rotate?: number
-    delay?: number
-  }) {
-    const end: Keyframe = {}
-    if (opts.opacity != null) end.opacity = opts.opacity
-    if (opts.scale) end.scale = `${opts.scale.x} ${opts.scale.y}`
-    if (opts.translate) end.translate = `${opts.translate.x}px ${opts.translate.y}px`
-    if (opts.rotate != null) end.rotate = `${opts.rotate}deg`
-    const anim = this.element.animate([{}, end], {
-      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : (opts.duration ?? 250),
-      delay: opts.delay,
-      easing: 'ease-out',
-      fill: 'forwards',
-    })
-    await anim.finished
-    anim.commitStyles()
-    anim.cancel()
+  requestLayout() {
+    this.layoutChildren()
+  }
+  createAnimation(opts: AnimationOptions) {
+    return new Animation([{ ...opts, target: this }])
+  }
+  animate(opts: AnimationOptions) {
+    return this.createAnimation(opts).play()
   }
   modal?: View
   showModal(view: View, opts: any = {}) {
     if (this.modal || view._modalParent) throw Error('A modal is already open on this view.')
     this.modal = view
+    _rootModalViews.push(view)
     const dialog = document.createElement('dialog')
     if (opts.fullscreen) dialog.dataset.fullscreen = ''
     dialog.append(view.element)
@@ -429,6 +467,7 @@ export class View extends Observable {
     view.closeModal = (...args: any[]) => {
       if (this.modal !== view) return
       this.modal = undefined
+      _rootModalViews.splice(_rootModalViews.indexOf(view), 1)
       view._modalParent = undefined
       view.dispose()
       dialog.close()
@@ -445,9 +484,128 @@ export class View extends Observable {
     view.emit('shownModally', { context: opts.context, closeCallback: view.closeModal })
   }
 }
-export { View as ViewBase, View as LayoutBase }
-export class StackLayout extends View {}
-export class GridLayout extends View {
+export { View as ViewBase }
+export class LayoutBase extends View {
+  removeChildren() {
+    for (const child of this.children.slice()) this.removeChild(child)
+  }
+  getChildIndex(view: View) {
+    return this.children.indexOf(view)
+  }
+  eachLayoutChild(fn: (view: View, first: boolean, last: boolean) => void) {
+    const visible = this.children.filter((v) => v.visibility !== 'collapse')
+    visible.forEach((v, i) => fn(v, i === 0, i === visible.length - 1))
+  }
+}
+export class StackLayout extends LayoutBase {}
+export const GridUnitType = {
+  auto: 'auto',
+  pixel: 'pixel',
+  star: 'star',
+  parse(value: string) {
+    if (!['auto', 'pixel', 'star'].includes(value)) throw Error('Unknown GridUnitType: ' + value)
+    return value
+  },
+}
+export class ItemSpec {
+  actualLength = 0
+  value: number
+  gridUnitType: string
+  constructor(value = 1, type = 'star') {
+    this.value = value
+    this.gridUnitType = GridUnitType.parse(type)
+  }
+  get isAuto() {
+    return this.gridUnitType === 'auto'
+  }
+  get isStar() {
+    return this.gridUnitType === 'star'
+  }
+  get isAbsolute() {
+    return this.gridUnitType === 'pixel'
+  }
+  toString() {
+    return this.isAuto
+      ? 'auto'
+      : this.isStar
+        ? this.value === 1
+          ? '*'
+          : this.value + '*'
+        : String(this.value)
+  }
+  static parse(text: string) {
+    return text
+      .trim()
+      .split(/[,\s]+/)
+      .filter(Boolean)
+      .map((v) =>
+        v === 'auto'
+          ? new ItemSpec(1, 'auto')
+          : v.endsWith('*')
+            ? new ItemSpec(Number(v.slice(0, -1) || 1), 'star')
+            : new ItemSpec(Number(v), 'pixel'),
+      )
+  }
+}
+export class GridLayout extends LayoutBase {
+  private specs: { rows: ItemSpec[]; columns: ItemSpec[] } = { rows: [], columns: [] }
+  private readSpecs(axis: 'rows' | 'columns') {
+    const text = this[axis] ?? ''
+    if (this.specs[axis].join(',') !== text) this.specs[axis] = ItemSpec.parse(text)
+    const tracks = getComputedStyle(this.element)[
+      axis === 'rows' ? 'gridTemplateRows' : 'gridTemplateColumns'
+    ].split(' ')
+    return this.specs[axis].map((spec, index) => {
+      spec.actualLength = parseFloat(tracks[index]) || 0
+      return spec
+    })
+  }
+  getRows() {
+    return this.readSpecs('rows')
+  }
+  getColumns() {
+    return this.readSpecs('columns')
+  }
+  private writeSpecs(axis: 'rows' | 'columns', specs: ItemSpec[]) {
+    this.specs[axis] = specs
+    this[axis] = specs.join(',')
+  }
+  addRow(spec: ItemSpec) {
+    this.writeSpecs('rows', [...this.getRows(), spec])
+  }
+  addColumn(spec: ItemSpec) {
+    this.writeSpecs('columns', [...this.getColumns(), spec])
+  }
+  removeRow(spec: ItemSpec) {
+    this.writeSpecs(
+      'rows',
+      this.getRows().filter((row) => row !== spec),
+    )
+  }
+  removeColumn(spec: ItemSpec) {
+    this.writeSpecs(
+      'columns',
+      this.getColumns().filter((col) => col !== spec),
+    )
+  }
+  removeRows() {
+    this.writeSpecs('rows', [])
+  }
+  removeColumns() {
+    this.writeSpecs('columns', [])
+  }
+  static getRow(v: View) {
+    return v.row
+  }
+  static getColumn(v: View) {
+    return v.col
+  }
+  static getRowSpan(v: View) {
+    return v.rowSpan
+  }
+  static getColumnSpan(v: View) {
+    return v.colSpan
+  }
   static setRow(v: View, n: number) {
     v.row = n
   }
@@ -461,10 +619,23 @@ export class GridLayout extends View {
     v.colSpan = n
   }
 }
-export class FlexboxLayout extends View {}
-export class AbsoluteLayout extends View {}
-export class WrapLayout extends View {}
-export class RootLayout extends View {
+export class FlexboxLayout extends LayoutBase {}
+export class AbsoluteLayout extends LayoutBase {
+  static setLeft(v: View, n: number) {
+    v.left = n
+  }
+  static setTop(v: View, n: number) {
+    v.top = n
+  }
+  static getLeft(v: View) {
+    return v.left ?? 0
+  }
+  static getTop(v: View) {
+    return v.top ?? 0
+  }
+}
+export class WrapLayout extends LayoutBase {}
+export class RootLayout extends GridLayout {
   async open(v: View) {
     this.addChild(v)
   }
@@ -472,7 +643,13 @@ export class RootLayout extends View {
     this.removeChild(v)
   }
 }
-export class DockLayout extends View {
+export class DockLayout extends LayoutBase {
+  static setDock(v: View, dock: string) {
+    v.dock = dock
+  }
+  static getDock(v: View) {
+    return v.dock ?? 'left'
+  }
   override layoutChildren() {
     const n = this.children.length
     let left = 1,
@@ -495,7 +672,7 @@ export class DockLayout extends View {
   }
 }
 export class ContentView extends View {}
-export class ProxyViewContainer extends View {}
+export class ProxyViewContainer extends LayoutBase {}
 export class Placeholder extends View {
   override load() {
     if (!this.isLoaded) {

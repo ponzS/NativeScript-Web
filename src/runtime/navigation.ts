@@ -1,5 +1,6 @@
-import { View, ContentView } from './view.js'
+import { View, ContentView, RootLayout } from './view.js'
 import { Observable } from './observable.js'
+import { addTaggedAdditionalCSS } from './support.js'
 import { assets } from './controls.js'
 
 export class ActionItem extends View {
@@ -8,11 +9,39 @@ export class ActionItem extends View {
   }
 }
 export class NavigationButton extends ActionItem {}
+export class ActionItems {
+  private items: ActionItem[] = []
+  private owner: ActionBar
+  constructor(owner: ActionBar) {
+    this.owner = owner
+  }
+  getItems() {
+    return this.items.slice()
+  }
+  getItemAt(index: number) {
+    return this.items[index]
+  }
+  addItem(item: ActionItem) {
+    if (!this.items.includes(item)) {
+      this.items.push(item)
+      this.owner.addChild(item)
+    }
+  }
+  removeItem(item: ActionItem) {
+    this.owner.removeChild(item)
+    this.items = this.items.filter((i) => i !== item)
+  }
+  setItems(items: ActionItem[]) {
+    for (const item of this.items) this.owner.removeChild(item)
+    this.items = []
+    for (const item of items) this.addItem(item)
+  }
+}
 export class ActionBar extends View {
   private heading = document.createElement('div')
   private nav?: NavigationButton
   private titleChild?: View
-  private actions: ActionItem[] = []
+  readonly actionItems = new ActionItems(this)
   constructor() {
     super('header')
     this.heading.setAttribute('role', 'heading')
@@ -40,23 +69,6 @@ export class ActionBar extends View {
   }
   get titleView() {
     return this.titleChild
-  }
-  readonly actionItems = {
-    getItems: () => this.actions.slice(),
-    addItem: (v: ActionItem) => {
-      if (this.actions.includes(v)) return
-      this.actions.push(v)
-      this.addChild(v)
-    },
-    removeItem: (v: ActionItem) => {
-      this.removeChild(v)
-      this.actions = this.actions.filter((i) => i !== v)
-    },
-    setItems: (arr: ActionItem[]) => {
-      for (const a of this.actions) this.removeChild(a)
-      this.actions = []
-      for (const a of arr) this.actionItems.addItem(a)
-    },
   }
   override update(key: string, v: any) {
     if (key === 'title' && !this.titleChild) this.heading.textContent = v ?? ''
@@ -249,8 +261,65 @@ interface Start {
   create: () => View
 }
 let host: HTMLElement
-class WebApplication extends Observable {
+export class ApplicationCommon extends Observable {
   launchEvent = 'launch'
+  displayedEvent = 'displayed'
+  backgroundEvent = 'background'
+  foregroundEvent = 'foreground'
+  orientationChangedEvent = 'orientationChanged'
+  layoutDirectionChangedEvent = 'layoutDirectionChanged'
+  lowMemoryEvent = 'lowMemory'
+  uncaughtErrorEvent = 'uncaughtError'
+  discardedErrorEvent = 'discardedError'
+  fontScaleChangedEvent = 'fontScaleChanged'
+  autoSystemAppearanceChanged = true
+  private entry?: Start
+  private resources: Record<string, unknown> = {}
+  getMainEntry() {
+    return this.entry
+  }
+  getResources() {
+    return this.resources
+  }
+  setResources(value: Record<string, unknown>) {
+    this.resources = value
+  }
+  get inBackground() {
+    return document.hidden
+  }
+  get suspended() {
+    return document.hidden
+  }
+  orientation() {
+    return matchMedia('(orientation: landscape)').matches ? 'landscape' : 'portrait'
+  }
+  layoutDirection() {
+    return getComputedStyle(document.documentElement).direction
+  }
+  getNativeApplication() {
+    return window
+  }
+  setAutoSystemAppearanceChanged(value: boolean) {
+    this.autoSystemAppearanceChanged = value
+  }
+  systemAppearanceChanged(root: View | undefined, value: 'light' | 'dark') {
+    const node = root?.element ?? host
+    node.classList.toggle('ns-dark', value === 'dark')
+    node.classList.toggle('ns-light', value === 'light')
+    this.emit(this.systemAppearanceChangedEvent, { newValue: value })
+  }
+  layoutDirectionChanged(root: View, value: string) {
+    root.element.dir = value
+    this.emit(this.layoutDirectionChangedEvent, { newValue: value })
+  }
+  exitEvent = 'exit'
+  addCss(css: string) {
+    addTaggedAdditionalCSS(css)
+  }
+  private launched = false
+  hasLaunched() {
+    return this.launched
+  }
   suspendEvent = 'suspend'
   resumeEvent = 'resume'
   systemAppearanceChangedEvent = 'systemAppearanceChanged'
@@ -261,9 +330,12 @@ class WebApplication extends Observable {
   systemAppearance() {
     return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   }
-  run(opts: Start) {
-    this.emit('launch')
-    this.resetRootView(opts)
+  run(opts?: Start) {
+    this.entry = opts
+    this.launched = true
+    const event = this.emit('launch')
+    if (opts) this.resetRootView(opts)
+    else if (event.root) this.resetRootView({ create: () => event.root })
   }
   resetRootView({ create }: Start) {
     const view = create()
@@ -273,9 +345,12 @@ class WebApplication extends Observable {
     this.root = view
     host.replaceChildren(view.element)
     view.load()
+    requestAnimationFrame(() => {
+      if (view === this.root) this.emit(this.displayedEvent, { root: view })
+    })
   }
 }
-export const Application = new WebApplication()
+export const Application = new ApplicationCommon()
 // NativeScript also exposes these as module functions for namespace imports.
 export const run = Application.run.bind(Application)
 export const resetRootView = Application.resetRootView.bind(Application)
@@ -283,7 +358,47 @@ export const getRootView = Application.getRootView.bind(Application)
 export const systemAppearance = Application.systemAppearance.bind(Application)
 export const on = Application.on.bind(Application),
   off = Application.off.bind(Application)
-export const { launchEvent, suspendEvent, resumeEvent, systemAppearanceChangedEvent } = Application
+export const {
+  launchEvent,
+  exitEvent,
+  suspendEvent,
+  resumeEvent,
+  systemAppearanceChangedEvent,
+  backgroundEvent,
+  foregroundEvent,
+  orientationChangedEvent,
+  displayedEvent,
+  layoutDirectionChangedEvent,
+  fontScaleChangedEvent,
+  lowMemoryEvent,
+  uncaughtErrorEvent,
+  discardedErrorEvent,
+} = Application
+export const addCss = Application.addCss.bind(Application),
+  hasLaunched = Application.hasLaunched.bind(Application),
+  hasListeners = Application.hasListeners.bind(Application),
+  notify = Application.notify.bind(Application),
+  getMainEntry = Application.getMainEntry.bind(Application),
+  getResources = Application.getResources.bind(Application),
+  setResources = Application.setResources.bind(Application),
+  orientation = Application.orientation.bind(Application),
+  layoutDirection = Application.layoutDirection.bind(Application),
+  layoutDirectionChanged = Application.layoutDirectionChanged.bind(Application),
+  getNativeApplication = Application.getNativeApplication.bind(Application),
+  systemAppearanceChanged = Application.systemAppearanceChanged.bind(Application),
+  setAutoSystemAppearanceChanged = Application.setAutoSystemAppearanceChanged.bind(Application)
+export const _resetRootView = resetRootView
+export let inBackground = document.hidden,
+  suspended = document.hidden
+export const getCurrentPage = () => Frame.topmost()?.currentPage ?? getRootView()?.page
+export const getRootLayout = () => {
+  const view = getRootView()
+  return view instanceof RootLayout ? view : undefined
+}
+export const getRootLayoutById = (id: string) => {
+  const view = getRootView()?.getViewById(id)
+  return view instanceof RootLayout ? view : undefined
+}
 export const topmost = () => Frame.topmost()
 export const getFrameById = (id: string) => Frame.getFrameById(id)
 export function install(theme: string, urls: Record<string, string>, prefix: string) {
@@ -292,20 +407,29 @@ export function install(theme: string, urls: Record<string, string>, prefix: str
   host.dataset.theme = theme
   for (const [path, url] of Object.entries(urls)) assets.set('~/' + path.slice(prefix.length), url)
   const update = () => {
-    const appearance = Application.systemAppearance()
-    host.classList.toggle('ns-dark', appearance === 'dark')
-    host.classList.toggle('ns-light', appearance === 'light')
-    Application.emit('systemAppearanceChanged', { newValue: appearance })
+    if (Application.autoSystemAppearanceChanged)
+      systemAppearanceChanged(undefined, Application.systemAppearance())
   }
   update()
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', update)
-  document.addEventListener('visibilitychange', () =>
-    Application.emit(document.hidden ? 'suspend' : 'resume'),
+  document.addEventListener('visibilitychange', () => {
+    inBackground = suspended = document.hidden
+    Application.emit(document.hidden ? backgroundEvent : foregroundEvent)
+    Application.emit(document.hidden ? suspendEvent : resumeEvent)
+  })
+  matchMedia('(orientation: landscape)').addEventListener('change', () =>
+    Application.emit(orientationChangedEvent, { newValue: orientation() }),
   )
+  window.addEventListener('pagehide', (event) => {
+    if (!event.persisted) Application.emit(exitEvent)
+  })
+  window.addEventListener('error', (event) => {
+    if (event.error) Application.emit(uncaughtErrorEvent, { error: event.error })
+  })
   const viewport = window.visualViewport
   if (viewport) {
     const size = () => {
-      if (viewport.scale === 1) host.style.height = viewport.height + 'px'
+      if (viewport.scale === 1) host.style.setProperty('--ns-viewport-height', viewport.height + 'px')
     }
     viewport.addEventListener('resize', size)
     size()

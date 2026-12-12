@@ -3,7 +3,8 @@ import { createRequire } from 'node:module'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfigFromFile, normalizePath, type InlineConfig, type Plugin } from 'vite'
-import vue from '@vitejs/plugin-vue'
+import { frameworkFor } from './framework.js'
+import { coreResolver } from './core.js'
 import selectors from 'postcss-selector-parser'
 import type { Plugin as CSSPlugin } from 'postcss'
 import { cssValue, viewTypes } from '../styles/values.js'
@@ -14,6 +15,8 @@ export interface WebConfig {
   outDir?: string
   theme?: 'web' | 'ios' | 'android' | 'unstyled'
   aliases?: Record<string, string>
+  /** Named Core export -> project-relative browser module providing that export. */
+  core?: Record<string, string>
   server?: { port?: number; host?: string | boolean; open?: boolean }
 }
 export const defineConfig = (config: WebConfig) => config
@@ -21,34 +24,18 @@ const runtimeDir = fileURLToPath(new URL('../', import.meta.url))
 const runtime = resolve(runtimeDir, 'runtime/index.js')
 const moduleId = 'virtual:ns-web-start'
 const find = (...paths: string[]) => paths.find((p) => statSync(p, { throwIfNoEntry: false })?.isFile())
-const platforms = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.vue', '.css', '.scss']
-const mapping = new Set([
-  'application',
-  'color',
-  'data/observable',
-  'data/observable-array',
-  'application-settings',
-  'globals',
-  'utils',
-  'platform',
-  'ui/dialogs',
-  'ui/core/view',
-  'ui/core/view-base',
-  'ui/gestures',
-  'ui',
-  'ui/layouts',
-  ...Array.from(
-    viewTypes,
-    (k) =>
-      'ui/' +
-      (k.endsWith('Layout') ? 'layouts/' : '') +
-      k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()).slice(1),
-  ),
-])
+const platforms = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.vue', '.svelte', '.css', '.scss']
 
 function webVariant(path: string) {
   const suffix = platforms.find((ext) => path.endsWith(ext))
-  if (suffix) return find(path.slice(0, -suffix.length) + '.web' + suffix)
+  if (suffix) {
+    const base = path.slice(0, -suffix.length) + '.web'
+    return find(
+      ...(suffix === '.js' ? ['.ts', '.tsx', '.js'] : suffix === '.jsx' ? ['.tsx', '.jsx'] : [suffix]).map(
+        (ext) => base + ext,
+      ),
+    )
+  }
   return find(
     ...[path, resolve(path, 'index')].flatMap((base) => platforms.map((ext) => base + '.web' + ext)),
   )
@@ -110,23 +97,9 @@ export function nativeCSS(): CSSPlugin {
 export async function projectConfig(directory: string, command: 'serve' | 'build', options: WebConfig = {}) {
   const root = realpathSync(directory)
   const file = resolve(root, 'package.json')
-  if (!existsSync(file)) throw Error('Run ns-web in a NativeScript Vue project (missing package.json).')
+  if (!existsSync(file)) throw Error('Run ns-web in a NativeScript project (missing package.json).')
   const pkg = JSON.parse(readFileSync(file, 'utf8'))
-  if (!pkg.dependencies?.['nativescript-vue'] && !pkg.devDependencies?.['nativescript-vue'])
-    throw Error('This project needs nativescript-vue 3.1.x and @nativescript/core.')
-  const req = createRequire(file)
-  let nsv: string, version: string
-  try {
-    nsv = req.resolve('nativescript-vue')
-    version = req('nativescript-vue/package.json').version
-    req.resolve('@nativescript/core/package.json')
-  } catch {
-    throw Error(
-      'Cannot resolve the project dependencies. Install nativescript-vue and @nativescript/core in this project first.',
-    )
-  }
-  if (!/^3\./.test(version))
-    throw Error(`Unsupported nativescript-vue ${version}. Use nativescript-vue 3.1.x.`)
+  const framework = frameworkFor(file, { ...pkg.devDependencies, ...pkg.dependencies })
   const dev = command === 'serve'
   async function load(name: string) {
     const config = find(...['ts', 'js', 'mjs'].map((ext) => resolve(root, name + '.' + ext)))
@@ -151,13 +124,16 @@ export async function projectConfig(directory: string, command: 'serve' | 'build
   const tailwind = pkg.dependencies?.tailwindcss ?? pkg.devDependencies?.tailwindcss
   const utilities =
     tailwind && /(?:^|\D)4\./.test(tailwind) ? (await import('@tailwindcss/vite')).default() : []
-  const entry = config.entry
+  const core = coreResolver(file, runtime, config.core)
+  const entryPath = config.entry
     ? resolve(root, config.entry)
     : find(
         ...[pkg.main, 'app.ts', 'app.js', 'main.ts', 'main.js']
           .filter(Boolean)
-          .flatMap((p) => [resolve(root, p), resolve(src, p)]),
+          .flatMap((p) => [resolve(root, p), resolve(src, p)])
+          .map((p) => webVariant(p) ?? p),
       )
+  const entry = entryPath && (webVariant(entryPath) ?? entryPath)
   if (!entry || !find(entry)) throw Error('Cannot locate the app entry. Set entry in ns-web.config.ts.')
   const theme = config.theme ?? 'web'
   if (!['web', 'ios', 'android', 'unstyled'].includes(theme)) throw Error(`Invalid theme: ${theme}`)
@@ -180,7 +156,7 @@ export async function projectConfig(directory: string, command: 'serve' | 'build
   const index = resolve(root, 'index.html')
   const sheet = find(...['app.web.css', 'app.css', 'app.scss'].map((p) => resolve(src, p)))
   const icon = find(resolve(root, 'public/favicon.ico')) ? '/favicon.ico' : 'data:,'
-  const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8"><link rel="icon" href="${icon}"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>${String(pkg.name || 'NativeScript').replace(/[<>&]/g, '')}</title></head><body style="margin:0"><div id="ns-app"></div><script type="module" src="/@ns-web/start.js"></script></body></html>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8"><link rel="icon" href="${icon}"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>${String(pkg.name || 'NativeScript').replace(/[<>&]/g, '')}</title></head><body><div id="ns-app"></div><script type="module" src="/@ns-web/start.js"></script></body></html>`
   const aliases: Record<string, string> = {}
   for (const [key, value] of Object.entries(config.aliases ?? {}))
     aliases[key] = value.startsWith('.') ? resolve(root, value) : value
@@ -201,12 +177,10 @@ export async function projectConfig(directory: string, command: 'serve' | 'build
     resolveId(id, importer) {
       if (id === '/@ns-web/start.js') return '\0' + moduleId
       if (id === index && !dev) return index
-      if (id === '@nativescript/core' || id.startsWith('@nativescript/core/')) {
-        const sub = id.slice('@nativescript/core/'.length)
-        if (sub && !mapping.has(sub)) this.error(`NSWEB_UNSUPPORTED_CORE: ${id} imported by ${importer}`)
-        return runtime
-      }
-      if (id === 'nativescript-vue' || id === 'vue') return nsv
+      const resolved = core.resolve(id, importer)
+      if (resolved) return resolved
+      if (id === framework.renderer || (id === 'vue' && framework.renderer === 'nativescript-vue'))
+        return framework.entry
       if (nativePlugin(id)) {
         const target = pluginEntry(id, importer && isAbsolute(importer) ? importer : file)
         if (target === 'browser') return this.resolve(id, importer, { skipSelf: true })
@@ -218,22 +192,27 @@ export async function projectConfig(directory: string, command: 'serve' | 'build
       if (
         !importer ||
         importer.startsWith('\0') ||
-        id.includes('?') ||
         importer.includes('node_modules') ||
         (!id.startsWith('.') && !isAbsolute(id))
       )
         return
-      const path = resolve(dirname(importer), id)
+      const [request, query] = id.split(/\?(.*)/s)
+      const path = resolve(dirname(importer), request)
       if (!within(src, path) || path.includes('.web.')) return
-      return webVariant(path)
+      const variant = webVariant(path)
+      if (variant && variant !== importer.split('?')[0])
+        return variant + (query === undefined ? '' : '?' + query)
     },
     load(id) {
+      const module = core.load(id)
+      if (module) return module
       if (id === index && !dev) return html
       if (id !== '\0' + moduleId) return
       const imp = (p: string) => `import ${JSON.stringify(normalizePath(p))};`
       const glob =
         '/' + normalizePath(relative(root, src)) + '/**/*.{png,jpg,jpeg,gif,svg,webp,avif,mp3,m4a,wav}'
       return `${imp(resolve(runtimeDir, 'styles/base.css'))}\n${theme !== 'unstyled' ? imp(resolve(runtimeDir, 'styles/controls.css')) : ''}\n${sheet ? imp(sheet) : ''}
+        ${framework.prelude}
         import { install } from ${JSON.stringify(normalizePath(runtime))};
         const assets=import.meta.glob(${JSON.stringify(glob)},{eager:true,import:'default',query:'?url'});
         install(${JSON.stringify(theme)},assets,${JSON.stringify('/' + normalizePath(relative(root, src)) + '/')});
@@ -245,19 +224,11 @@ export async function projectConfig(directory: string, command: 'serve' | 'build
     configFile: false,
     base: config.base ?? './',
     clearScreen: false,
-    plugins: [
-      plugin,
-      ...utilities,
-      vue({
-        template: {
-          transformAssetUrls: false,
-          compilerOptions: { isNativeTag: () => false, hoistStatic: false },
-        },
-      }),
-    ],
+    plugins: [plugin, ...utilities, ...framework.plugins],
     define: {
       global: 'globalThis',
       __DEV__: dev,
+      __TEST__: false,
       __WEB__: true,
       __IOS__: false,
       __APPLE__: false,
@@ -266,23 +237,19 @@ export async function projectConfig(directory: string, command: 'serve' | 'build
     css: { postcss: { plugins: [nativeCSS()] } },
     resolve: {
       alias: { ...aliases, '~': src, '@': src },
-      dedupe: ['@vue/runtime-core', '@vue/reactivity', '@vue/shared'],
+      dedupe: framework.dedupe,
       tsconfigPaths: true,
     },
     optimizeDeps: {
       entries: [normalizePath(relative(root, entry))],
       exclude: [
         ...new Set([
-          'nativescript-vue',
+          ...framework.exclude,
           '@nativescript/core',
           ...Object.keys(pkg.dependencies ?? {}).filter(nativePlugin),
         ]),
       ],
-      include: [
-        'nativescript-vue > set-value',
-        'nativescript-vue > @vue/runtime-core',
-        'nativescript-vue > @vue/shared',
-      ],
+      include: framework.include,
     },
     server: {
       watch: { ignored: ['**/dist/**', '**/platforms/**', '**/App_Resources/**'] },
@@ -290,9 +257,9 @@ export async function projectConfig(directory: string, command: 'serve' | 'build
       strictPort: !!config.server.port,
       open: true,
       ...config.server,
-      fs: { allow: [root, runtimeDir, dirname(nsv)] },
+      fs: { allow: [root, runtimeDir, dirname(framework.entry)] },
     },
     build: { outDir, emptyOutDir: false, rolldownOptions: { input: index, output: { keepNames: true } } },
   }
-  return { root, version, entry, vite, outDir }
+  return { root, framework: framework.name, version: framework.version, entry, vite, outDir }
 }

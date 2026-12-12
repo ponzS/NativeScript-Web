@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { coreApp } from './core-browser.ts'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -171,7 +172,7 @@ async function chat(page: Page) {
   await page.getByText('Meet at nine?').waitFor()
   const picker = page.waitForEvent('filechooser')
   await tap('Choose photo')
-  await (await picker).setFiles('example/components/src/assets/lake.jpg')
+  await (await picker).setFiles('example/vue/src/assets/lake.jpg')
   await page.getByText('Photo ready').waitFor()
   await tap('Send')
   await page.locator('.photo').nth(1).click()
@@ -336,8 +337,100 @@ async function hot(page: Page) {
   }
 }
 
+async function frameworkControls(page: Page, name: string) {
+  await page.getByText(name, { exact: true }).waitFor()
+  const input = page.getByPlaceholder('Enter a name')
+  const tap = page.getByRole('button', { name: 'Tap me' })
+  const slider = page.getByRole('slider')
+  const progress = page.locator('progress')
+  const toggle = page.getByRole('switch')
+  assert.equal(await page.locator('.group').count(), 4)
+  assert.equal(await progress.getAttribute('value'), '40')
+  await input.fill('Sam')
+  await page.getByText('Hello, Sam!').waitFor()
+  await slider.fill('73')
+  await page.getByText('Slider · 73%').waitFor()
+  assert.equal(await progress.getAttribute('value'), '73')
+  await tap.click()
+  await page.getByText('Button · Taps: 1').waitFor()
+  await toggle.click()
+  await page.getByText('Switch · Off').waitFor()
+  assert.ok((await slider.isDisabled()) && (await tap.isDisabled()))
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await page.getByText('Hello, world!').waitFor()
+  assert.equal(await input.inputValue(), '')
+  assert.ok((await toggle.isChecked()) && (await tap.isEnabled()))
+  assert.equal(await progress.getAttribute('value'), '40')
+  await page.getByText('Button · Taps: 0').waitFor()
+}
+
+async function coreFixture(page: Page) {
+  const dir = await mkdtemp(resolve('ns-web-core-'))
+  const file = (name: string, text: string) => writeFile(resolve(dir, name), text)
+  try {
+    await mkdir(resolve(dir, 'src/nested'), { recursive: true })
+    await mkdir(resolve(dir, 'node_modules/third-party-controls'), { recursive: true })
+    await file(
+      'package.json',
+      JSON.stringify({
+        dependencies: {
+          '@nativescript/core': '9.1.4',
+          'nativescript-vue': '3.1.3',
+          'third-party-controls': '1.0.0',
+        },
+      }),
+    )
+    await file('src/homepage.tsx', `import 'nativescript-native-only'`)
+    await file(
+      'src/homepage.web.tsx',
+      `/** @jsxRuntime classic */\n/** @jsx h */\nfunction h(tag:string){return tag}; export const page=<webpage/>`,
+    )
+    await file('src/home.vue', `<script setup>import 'nativescript-native-only'</script>`)
+    await file(
+      'src/home.web.vue',
+      `<script lang="ts">export default {name:'WebHome'}</script><template><Label text="web"/></template>`,
+    )
+    await file('src/ordinary.vue', `<script>export default {name:'Ordinary'}</script>`)
+    await file(
+      'node_modules/third-party-controls/package.json',
+      JSON.stringify({ name: 'third-party-controls', main: 'index.js', type: 'module' }),
+    )
+    await file(
+      'node_modules/third-party-controls/index.js',
+      `import {NativeWindow} from '@nativescript/core';export const read=()=>new NativeWindow().name`,
+    )
+    await file('ns-web.config.ts', `export default {core:{NativeWindow:'./src/window.web.ts'}}`)
+    await file('src/window.web.ts', `export class NativeWindow{name='browser'}`)
+    await file('src/app.ts', `import 'nativescript-native-only'`)
+    await file('src/app.web.ts', coreApp)
+    await file(
+      'src/app.css',
+      `body {margin:3px} .ns-root {height:640px;--ns-accent:#012345} Label {white-space:normal} Button {border-radius:18px} .probe[hidden] {display:flex}`,
+    )
+    await file('src/service.ts', `import 'nativescript-native-only'`)
+    await file('src/service.web.ts', `export const platform='web'`)
+    await file('src/nested/index.web.ts', `export const value=42`)
+    for (const start of [devServer, serve]) {
+      const app = await start(dir)
+      try {
+        await page.goto(app.url)
+        await page.getByText('Passed', { exact: true }).waitFor()
+        await page.reload()
+        await page.getByText('Restored', { exact: true }).waitFor()
+      } catch (error) {
+        console.error((await page.locator('body').innerText()).slice(0, 400))
+        throw error
+      } finally {
+        await page.goto('about:blank')
+        await app.close()
+      }
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
 const useWebKit = process.env.BROWSER_ENGINE === 'webkit'
-test(`NativeScript Vue in ${useWebKit ? 'WebKit' : 'Chromium'}`, async (t) => {
+test(`NativeScript in ${useWebKit ? 'WebKit' : 'Chromium'}`, async (t) => {
   const viewport = { width: 390, height: 844 }
   // WebKit private contexts can deny OPFS. Use an isolated temporary profile.
   const browser = useWebKit
@@ -386,7 +479,7 @@ test(`NativeScript Vue in ${useWebKit ? 'WebKit' : 'Chromium'}`, async (t) => {
         console.log(message.text().slice(0, 200), message.location().url.slice(0, 120))
     })
     for (const [name, run] of [
-      ['components', gallery],
+      ['vue', gallery],
       ['chat', chat],
     ] as const) {
       await t.test(name + ' production', async () => {
@@ -411,6 +504,24 @@ test(`NativeScript Vue in ${useWebKit ? 'WebKit' : 'Chromium'}`, async (t) => {
         }
       })
     }
+    for (const name of ['TypeScript', 'Angular', 'React', 'Svelte', 'Solid']) {
+      const dir = resolve('example', name.toLowerCase())
+      for (const mode of ['production', 'development']) {
+        await t.test(`${name} ${mode}`, async () => {
+          const app = mode === 'production' ? await serve(dir) : await devServer(dir)
+          try {
+            await page.goto(app.url)
+            await frameworkControls(page, name)
+          } finally {
+            await page.goto('about:blank')
+            await app.close()
+          }
+        })
+      }
+    }
+    await t.test('Core services, reload, TSX/Vue platform files and application adapters', () =>
+      coreFixture(page),
+    )
     await t.test('scoped CSS, platform files and HMR', () => hot(page))
     assert.deepEqual(errors, [])
   } finally {

@@ -3,10 +3,11 @@ import { Label } from './controls.js'
 import { ObservableArray } from './observable.js'
 
 type Items = any[] | ObservableArray
+type ListItems = Items | Pick<ObservableArray, 'length' | 'getItem' | 'on' | 'off'>
 
 /** Keep the same pool of NativeScript views while moving the window of visible rows. */
 export class ListView extends View {
-  private source: Items = []
+  private source: ListItems = []
   private space = document.createElement('div')
   private pool: View[] = []
   static itemLoadingEvent = 'itemLoading'
@@ -22,14 +23,14 @@ export class ListView extends View {
   constructor() {
     super()
     this.element.append(this.space)
-    this.space.style.position = 'relative'
+    this.space.setAttribute('data-ns-list-space', '')
     this.element.addEventListener('scroll', () => this.schedule())
   }
-  set items(value: Items) {
-    if (this.source instanceof ObservableArray) this.source.off('change', this.changed)
+  set items(value: ListItems) {
+    if (!Array.isArray(this.source)) this.source.off('change', this.changed)
     if (value !== this.source) this.notifiedEnd = -1
     this.source = value ?? []
-    if (this.isLoaded && this.source instanceof ObservableArray) this.source.on('change', this.changed)
+    if (this.isLoaded && !Array.isArray(this.source)) this.source.on('change', this.changed)
     this.refresh()
   }
   get items() {
@@ -48,7 +49,7 @@ export class ListView extends View {
   override load() {
     if (this.isLoaded) return
     super.load()
-    if (this.source instanceof ObservableArray) this.source.on('change', this.changed)
+    if (!Array.isArray(this.source)) this.source.on('change', this.changed)
     this.resize.observe(this.element)
     this.refresh()
   }
@@ -56,7 +57,7 @@ export class ListView extends View {
     this.resize.disconnect()
     cancelAnimationFrame(this.scheduled)
     this.scheduled = 0
-    if (this.source instanceof ObservableArray) this.source.off('change', this.changed)
+    if (!Array.isArray(this.source)) this.source.off('change', this.changed)
     for (const cell of this.pool) cell.unload()
     super.unload()
   }
@@ -88,7 +89,7 @@ export class ListView extends View {
     const height = this.size,
       total = this.source.length
     const viewport = this.element.clientHeight
-    if (this.first < 0) this.space.style.height = total * height + 'px'
+    if (this.first < 0) this.space.style.setProperty('--ns-list-height', total * height + 'px')
     if (this.requestedIndex != null) {
       this.element.scrollTop = this.requestedIndex * height
       this.requestedIndex = undefined
@@ -115,7 +116,7 @@ export class ListView extends View {
       }
       if (overlap && i + delta >= 0 && i + delta < count) continue
       const index = start + i
-      const item = this.source instanceof ObservableArray ? this.source.getItem(index) : this.source[index]
+      const item = Array.isArray(this.source) ? this.source[index] : this.source.getItem(index)
       const loaded = this.hasListeners('itemLoading')
         ? this.emit('itemLoading', { index, view: reused, item }).view
         : undefined
@@ -131,12 +132,8 @@ export class ListView extends View {
         cell.parent = this
       }
       const el = cell.element
-      Object.assign(el.style, {
-        position: 'absolute',
-        top: index * height + 'px',
-        height: height + 'px',
-        width: '100%',
-      })
+      el.style.setProperty('--ns-row-top', index * height + 'px')
+      el.style.setProperty('--ns-row-height', height + 'px')
       el.onclick = () => this.emit('itemTap', { index, view: cell, item })
       if (overlap && delta < 0) this.space.insertBefore(el, this.pool[-delta].element)
       else if (overlap) this.space.append(el)

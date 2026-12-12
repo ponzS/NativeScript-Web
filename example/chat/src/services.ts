@@ -2,16 +2,31 @@ import {
   Application,
   File,
   ImageSource,
+  LiquidGlass,
   knownFolders,
   isAndroid,
   isIOS,
   path,
   type TextView,
 } from '@nativescript/core'
+import { supportsGlass } from '@nativescript/core/utils/constants'
+import { registerElement } from 'nativescript-vue'
 import { create, ImagePickerMediaType } from '@nativescript/imagepicker'
 import { openOrCreate } from '@nativescript-community/sqlite'
 import { TNSRecorder, TNSPlayer } from '@nativescript-community/audio'
 import { schema, insert, read, clear, type Request, type Message } from './messages'
+
+export const glass = supportsGlass()
+if (glass) {
+  class ChatGlass extends LiquidGlass {
+    override initNativeView() {
+      super.initNativeView()
+      // NativeScript sizes the surface. UIKit must not shrink it again when the keyboard resizes the dock.
+      this.ios.autoresizingMask = UIViewAutoresizing.None
+    }
+  }
+  registerElement('LiquidGlass', () => ChatGlass, { viewFlags: 4 })
+}
 
 let db: ReturnType<typeof openOrCreate> | undefined
 const folder = () => knownFolders.documents().getFolder('conversation-media')

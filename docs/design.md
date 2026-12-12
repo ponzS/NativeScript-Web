@@ -4,13 +4,13 @@
 
 开发者在已有项目里运行 `npx ns-web dev` 即可预览，运行 `npx ns-web build` 即可得到静态网站。对于已支持的 NativeScript API，同一份入口、模板和业务逻辑应当同时用于 iOS、Android 和 Web。
 
-两个独立的 NativeScript Vue 示例从不同角度展示三端如何共享代码：[聊天页](../example/chat/README.md) 展示完整的应用交互，[原生组件展厅](../example/components/README.md) 展示每个控件在 iOS、Android 和 Web 上的默认外观与行为。**没有应用 CSS 时，平台提供可直接使用的控件；有应用样式时，开发者可以逐个属性覆盖默认外观。**
+[示例](../example/README.md) 覆盖直接调用 Core 的 TypeScript 项目及 Vue、Angular、React、Svelte、Solid 的 NativeScript 集成。[聊天页](../example/chat/README.md) 展示完整应用交互，[原生组件展厅](../example/vue/README.md) 对比控件在三个平台上的默认外观与行为。**没有应用 CSS 时，平台提供可直接使用的控件；有应用样式时，开发者可以逐个属性覆盖默认外观。**
 
 ## 1. 设计边界
 
 | 决策 | 理由 |
 | --- | --- |
-| 复用 Vue 3 和 NativeScript Vue | 保留原有响应式系统、模板语义、元素注册和事件绑定，不维护另一套 Vue UI 库。 |
+| 复用项目的 NativeScript 渲染器 | 保留各框架的响应式系统、模板语义、元素注册和事件绑定，不按框架重复实现控件。 |
 | 实现与框架无关的 Web Core | 框架负责把组件操作映射到 NativeScript API。View、布局和事件逻辑由 Web Core 统一实现，不依赖具体框架。 |
 | 直接构建原项目 | 不复制 `src`，不生成第二份 `package.json`，不安装第二套应用依赖，不改写原生构建配置。 |
 | 使用 TypeScript、Vite 和 DOM/CSS | 优先利用浏览器已有的文本、输入、滚动、可访问性和渲染能力。 |
@@ -22,7 +22,7 @@ Web Core 的目标是兼容 NativeScript 的公开行为，不是模拟整个 iO
 
 ### 2.1 默认工作流
 
-前提是当前目录为已有 NativeScript Vue 项目，项目自身的依赖已安装。无需 `init`、`add`、选择框架或编写 Web 入口。
+前提是当前目录为使用已接入工具链的 NativeScript 项目，项目自身的依赖已安装。无需 `init`、`add`、选择框架或编写 Web 入口。
 
 ```bash
 npx ns-web dev
@@ -83,7 +83,7 @@ npm 包与可执行文件都命名为 `ns-web`。开发者可直接使用 `npx`�
 ### 2.3 热更新与错误反馈
 
 - **样式变更**：替换受影响的样式，尽量保留组件、滚动位置和输入焦点。
-- **模板变更**：只替换渲染函数时，保留组件实例和局部状态。通过 NativeScript Vue 渲染器将变化应用到已有 View。
+- **模板变更**：编译器支持局部热更新时保留组件实例与局部状态（例如 Vue 模板）；否则重新加载应用，不跨框架假定 HMR 语义。
 - **脚本或根节点变更**：必要时重建组件或调用根视图重置流程；无法安全恢复时整页刷新，并说明原因。
 - **配置变更**：按需重启开发服务器，不重复打开浏览器窗口。
 - **错误恢复**：开发时在终端和浏览器错误层显示原始文件、位置、依赖链与建议。修复后自动恢复，不要求重新生成项目。
@@ -93,18 +93,16 @@ npm 包与可执行文件都命名为 `ns-web`。开发者可直接使用 `npx`�
 ## 3. 实现原理
 
 我们不转换用户的 NativeScript 项目，而是用 TypeScript 实现一个浏览器版本的 @nativescript/core。
-构建 Web 时，通过 Vite 将原生 Core 替换为 Web Core，让原来的业务代码和 NativeScript Vue 渲染器保持不变，只是最终调用的不再是 iOS 和 Android 原生控件，而是浏览器的 DOM 和 CSS。
+Web 构建在模块解析阶段切换 Core 的平台实现。框架或应用直接调用 NativeScript API，Web Core 使用 DOM 和 CSS 呈现视图。原生构建仍使用原始依赖。
 
-### 3.1 替换平台实现，保留官方渲染器
+### 3.1 替换平台实现，保留项目的渲染器
 
-Vue 3 将组件更新与宿主环境分离。普通 Vue Web 由 Vue DOM 渲染器操作 HTML；NativeScript Vue 使用 `@vue/runtime-core` 的 `createRenderer`，通过自己的节点操作和属性更新逻辑驱动 NativeScript View。
+Core 不依赖框架。直接调用 `Application.run({ create })` 的项目不需要组件编译器。框架项目继续使用已有的 NativeScript 集成：Vue 编译单文件组件，Angular 加载 JIT 编译器，React 使用其协调器，Svelte 使用独立于浏览器 DOM 的渲染环境，Solid 使用 universal JSX 编译。框架的编译和启动方式仍需分别验证，不能由 Core 的兼容性推导出任意项目均可运行。
 
 ```text
-                  同一份 .vue / .ts 源码
+                  同一份 NativeScript 应用
                             │
-                  Vue 3 响应式与 VNode
-                            │
-               NativeScript Vue 官方渲染器
+            直接使用 Core 或使用框架的原有渲染器
                             │
                  @nativescript/core API
                   ┌─────────┼─────────┐
@@ -116,13 +114,9 @@ Vue 3 将组件更新与宿主环境分离。普通 Vue Web 由 Vue DOM 渲染�
                                  浏览器布局与绘制
 ```
 
-在 `nativescript-vue@3.1.3` 的发布包中，`dist/renderer/index.js` 创建渲染器，`dist/nativescript/elements.js` 从 Core 取得 `Label` 等构造函数，`dist/nativescript/index.js` 通过 `Application.run()` 启动应用。因此，Web 平台的接入点是 Core 提供的 View 构造函数和应用生命周期，而不是 Vue 模板。
+应用、渲染器和插件对 `@nativescript/core` 的引用必须指向同一组构造函数。**应用或框架决定哪些 View 要发生变化，Web Core 决定如何把这些变化显示在浏览器中。** Web Core 不再维护一棵用于差异比较的虚拟 DOM。颜色、XML、属性和样式解析等可移植实现直接复用项目安装的 Core 模块，依赖边界由构建插件显式控制。
 
-Web 构建时，把应用、NativeScript Vue 和受支持插件对 `@nativescript/core` 的引用统一解析到 Web Core。iOS 和 Android 构建仍然解析原包。
-
-这里有两个不同的职责：**NativeScript Vue 决定哪些 View 要发生变化；DOM Renderer 决定如何把这些变化显示在浏览器中。** 后者不再做一次 Vue 渲染，也不再维护一棵用于差异比较的虚拟 DOM。
-
-### 3.2 一条消息怎样出现在屏幕上
+### 3.2 以 Vue 聊天页为例：一条消息怎样出现在屏幕上
 
 1. 三端从同一个 `createApp(Chat).start()` 启动。NativeScript Vue 创建 `Page`、`ActionBar`、消息列表、`TextView` 与 `Button` 等节点；`Application.run()` 将根 View 交给当前平台。
 2. Web Core 维护 View 的父子关系、属性与事件。DOM Renderer 将多行输入映射到 `textarea`，操作按钮映射到 `button`，不需要聊天专用的渲染逻辑。
@@ -132,19 +126,19 @@ Web 构建时，把应用、NativeScript Vue 和受支持插件对 `@nativescrip
 
 NativeScript Vue 节点上的 `nativeView` 在这里应指向 **Web Core 的 View 实例**，不能简单替换成 `HTMLElement`。上层还会调用 View 方法、设置样式、判断类身份。真实 DOM 节点由渲染后端持有。
 
-### 3.3 与 NativeScript Vue 的兼容契约
+### 3.3 与 NativeScript 渲染器的兼容契约
 
 模块别名决定加载哪个包。Web Core 和构建插件共同保证官方渲染器依赖的运行时行为。
 
 - **模块加载**：渲染器初始化时可能引用当前页面没有使用的 `Frame` 或 `ListView`。Web Core 区分元素注册所需的导出和实际可用的功能；调用不支持的能力时明确报错。
-- **实例身份**：应用与框架使用同一份 Web Core 构造函数和同一套 Vue 运行时，避免 `instanceof`、响应式或依赖注入失效。
+- **实例身份**：应用与框架使用同一份 Web Core 构造函数和同一套框架运行时，避免 `instanceof`、响应式或依赖注入失效。
 - **节点行为**：View 支持属性设置与恢复、子节点插入和移除、事件订阅与释放、样式赋值及根节点重置。
-- **模板编译**：保留 NativeScript Vue 的组件解析、运行时辅助函数、`@tap` 和指令语义，不将模板转换成普通 Vue DOM 组件。
+- **模板编译**：保留项目的组件解析、运行时辅助函数和事件语义（如 Vue 的 `@tap`），不将原生模板转换成普通 HTML 组件。
 - **构建一致性**：开发预构建和生产压缩都保留元素注册所依赖的类名、模块单例、动态引用和平台分支语义。
 
 ## 4. 工程架构
 
-项目对外发布一个 npm 包 `ns-web`。CLI、构建插件、运行时、平台适配器和两个示例的程序逻辑统一使用 TypeScript。源码按职责分目录，不为每个目录单独发布包。Vue 模板描述页面结构，CSS 描述控件预设和应用外观。
+项目对外发布一个 npm 包 `ns-web`。CLI、构建插件、运行时、平台适配器和示例的程序逻辑统一使用 TypeScript。源码按职责分目录，不为每个目录单独发布包。模板、JSX 或直接构造 View 的代码描述页面结构，CSS 描述控件预设和应用外观。
 
 ```text
 NativeScript-Web/
@@ -157,7 +151,10 @@ NativeScript-Web/
 │   └── index.ts            # 公开入口
 ├── example/
 │   ├── chat/               # 单页私聊：应用交互与本地能力
-│   └── components/         # 原生组件展厅：三端默认行为与差异
+│   ├── vue/                # 原生组件展厅：三端默认行为与差异
+│   ├── typescript/         # 直接调用 Core
+│   ├── angular/ react/ svelte/ solid/  # 独立的框架示例
+│   └── shared/             # 基础示例的样式和原生资源
 ├── tests/
 │   ├── compatibility/      # API 契约、运行时与构建集成
 │   ├── visual/             # 真机或模拟器与浏览器的视觉对照
@@ -183,7 +180,7 @@ CLI 负责组织构建，不参与浏览器运行。Core 定义最小宿主接�
 - 根据 `package.json`、`nativescript.config.ts` 和实际源目录确定入口，保留项目路径别名。不要直接执行面向 Android/iOS 的打包流程。
 - Vite 插件在内存中提供 HTML 容器与启动模块。确保后端初始化先于应用入口的顶层代码；不通过改写 `app.ts` 插入启动逻辑。
 - 对 Core 根导入和已支持的深层导入使用明确映射；未知子路径直接诊断，不能回落到原生实现。依赖预构建也必须遵守同一规则。
-- 复用项目中的 NativeScript Vue 和匹配的 Vue 编译、运行时依赖。按项目需要处理全局样式、单文件组件样式、字体、图片和 Tailwind 等预处理链路。
+- 按项目选择 NativeScript 渲染器和匹配的编译、运行时依赖。按项目需要处理全局样式、单文件组件样式、字体、图片和 Tailwind 等预处理链路。
 - `dev` 与 `build` 共享解析和转换逻辑。保留源码映射，让报错定位到用户文件而非虚拟模块。
 
 ### 4.2 Web Core 与 DOM 的职责
@@ -224,7 +221,7 @@ CLI 负责组织构建，不参与浏览器运行。Core 定义最小宿主接�
 | 控件预设 | DOM 后端的低优先级样式 | 系统字体、前景与表面色、按钮内边距、输入框边界、标题层级、焦点、按下和禁用状态。支持明暗两种配色。 |
 | 应用设计 | 用户项目 | 消息分组、气泡色、头像、图片裁切和语音波形等。运行时不内置 `ChatBubble` 或识别 MoxChat。 |
 
-预设随 Web 入口在首屏前加载，只作用于应用根节点内的 NativeScript View。使用稳定的 View 类型标记和低优先级 CSS 层，例如以 `@layer` 排在应用样式之前、用 `:where()` 降低选择器权重。不全局重置宿主网页，不用行内样式或 `!important` 锁死默认外观。明确约定应用样式层顺序，并保留 NativeScript 的类型、类、ID、属性和行内赋值语义。
+预设随 Web 入口在首屏前加载。`base.css` 提供 `ns-layout` 和 `ns-state`，`controls.css` 提供 `ns-theme`，普通声明按 `ns-layout`、`ns-theme`、`ns-state`、未分层应用样式的顺序生效。所有内置 CSS 都允许应用重新声明和覆盖，不用行内样式或 `!important` 锁死默认值。比如在 `app.css` 中写 `Button { border-radius: 18px; }` 只会覆盖圆角。运行时计算的可视区域高度和虚拟行位置通过变量交给布局层。应用显式设置的视图属性与行内样式仍遵循行内优先级。
 
 覆盖以**单个属性**为单位。例如用户只设置 `Button` 的背景色，不能因此丢掉默认字体、内边距与焦点提示。移除背景色后回到当前预设。`Label` 即使映射为 `span`，也必须能被应用的 `Label` 选择器命中。使用系统字体和可继承的颜色，避免给每个子节点写死一套值。
 
@@ -282,7 +279,7 @@ CLI 负责组织构建，不参与浏览器运行。Core 定义最小宿主接�
 
 按以下顺序处理平台差异：
 
-1. **平台文件**：对无平台后缀的导入优先解析 `.web.ts` 等 Web 变体，再回退到通用文件。例如导入 `./camera` 时优先加载 `camera.web.ts`，不选择 `camera.ios.ts` 或 `camera.android.ts`。
+1. **平台文件**：应用内导入优先解析同路径、同名的 Web 变体，再回退到通用文件。例如 `./camera` 优先加载 `camera.web.ts`，`./home.vue` 优先加载 `home.web.vue`，`./homepage.tsx` 优先加载 `homepage.web.tsx`。原生 SDK 的导入应留在通用或原生文件中。
 2. **平台常量**：Web 构建中 `__WEB__ = true`，`__ANDROID__`、`__IOS__`、`__APPLE__` 均为 `false`。Core 的平台判断与这些常量保持一致。可安全消除的分支交给编译器处理。
 3. **Web 实现**：优先采用插件自己提供的 Web 入口，否则使用已注册的适配器。比如 `ApplicationSettings` 可用浏览器存储实现，网络请求可用 `fetch`，定位可用 Geolocation API。须处理权限、安全上下文、跨域和能力差异。
 4. **明确失败**：无实现的必要依赖在生产构建时尽早报错。无法静态判断的动态访问在实际调用时给出清楚的运行时错误。开发模拟必须显式启用，并标注与真实功能的区别。
@@ -298,7 +295,13 @@ NSWEB_UNSUPPORTED_PLUGIN  @example/nativescript-bluetooth
   Add src/services/device.web.ts or register a Web adapter.
 ```
 
-### 6.1 相册、麦克风与本地存储
+### 6.1 Core 能力与替代实现
+
+兼容目标覆盖 NativeScript Core 的公开 API。按实际行为区分直接复用、浏览器实现、降级和应用适配。不能把空实现、同名导出或者构建成功当作行为等价。[导出清单](core-api.md) 用于核对入口名称，行为由集成测试验证。HTTP 受同源和 CORS 约束；文件系统提供源隔离的虚拟目录，不访问任意设备路径；玻璃容器保留布局和内容，仅支持相应能力的原生平台提供系统材质。
+
+如依赖直接导入某个 Core 导出，`ns-web.config.ts` 的 `core` 可将该名称映射到应用提供的同名导出，例如 `core: { NativeWindow: './src/window.web.ts' }`。替换整个依赖模块使用 `aliases`。适配器不得通过同一个名称循环调用自身。原生构建不加载这些配置。
+
+### 6.2 相册、麦克风与本地存储
 
 聊天页通过统一接口访问平台能力。适配器封装平台 API，向页面提供一致的返回值、取消和错误语义。兼容范围以插件版本和适配的方法为准，示例专用的 `.web.ts` 实现不代表整个插件都可用。
 
@@ -322,7 +325,7 @@ SQLite WASM 是可选的数据库依赖，不参与 UI 渲染。OPFS 不可用�
 
 ## 8. 示例应用
 
-[`example/`](../example/README.md) 下的两个 NativeScript Vue 项目各自拥有入口、配置、依赖和资源，均通过公开 API 运行。开发者进入任一项目目录即可使用 `ns run ios`、`ns run android`、`npx ns-web dev` 或 `npx ns-web build`。两个项目不互相导入，也不使用运行时私有接口。面向全球开发者，两个示例的界面、示例数据、内置语音、辅助功能标签、权限用途说明和使用文档统一使用英语。系统键盘、系统弹窗和日期格式遵循设备语言设置。
+[`example/`](../example/README.md) 中的应用各自拥有入口、配置和依赖，均通过公开 API 运行。开发者进入任一项目目录即可使用 `ns run ios`、`ns run android`、`npx ns-web dev` 或 `npx ns-web build`。TypeScript、Angular、React、Svelte、Solid 示例共享样式和原生资源，分别实现输入、开关、滑块与进度条联动、计数和重置。所有示例的界面、数据、内置语音、辅助功能标签、权限说明和使用文档统一使用英语。系统键盘、系统弹窗和日期格式遵循设备语言设置。
 
 ### 8.1 [单页私聊](../example/chat/README.md)
 
@@ -332,7 +335,7 @@ SQLite WASM 是可选的数据库依赖，不参与 UI 渲染。OPFS 不可用�
 
 移除应用外观样式后，用户仍能区分发言者、阅读、输入和发送。MoxChat 风格的头像、气泡、图片裁切和语音波形由示例自身提供，不属于 Web Core 的默认外观。
 
-### 8.2 [三端原生组件展厅](../example/components/README.md)
+### 8.2 [三端原生组件展厅](../example/vue/README.md)
 
 展厅按类别展示 NativeScript Core 的全部公开 UI 组件，包括布局容器、独立控件和依赖父组件的子项。三端使用同一份示例模板、数据和初始属性，在各自平台运行。Web 使用浏览器真实控件或 Web Core 的对应实现，不能用切换主题冒充 iOS 或 Android 原生运行。
 

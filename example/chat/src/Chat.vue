@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'nativescript-vue'
-import { Application, Dialogs } from '@nativescript/core'
+import { Application, Dialogs, type View } from '@nativescript/core'
 import { initial, type Message } from './messages'
 import {
   store,
+  glass,
   pickPhoto,
   record,
   play,
@@ -15,6 +16,17 @@ import {
   fitDraft,
 } from './services'
 
+const surface = glass ? 'LiquidGlass' : 'GridLayout'
+const topHeight = ref(62)
+const dockHeight = ref(78)
+function measureChrome({ object }: { object: View }) {
+  if (!glass) return
+  const height = object.getActualSize().height
+  if (height > 0) {
+    if (object.row === 2) dockHeight.value = height
+    else topHeight.value = height
+  }
+}
 const messages = ref<Message[]>(initial.slice())
 const draft = ref(''),
   photo = ref(''),
@@ -24,6 +36,8 @@ const draft = ref(''),
   error = ref('')
 const input = ref(),
   feed = ref(),
+  header = ref(),
+  dock = ref(),
   elapsed = ref(0),
   voice = ref(false),
   recording = ref(false),
@@ -303,6 +317,10 @@ async function menu() {
   }
 }
 onMounted(async () => {
+  if (glass) {
+    feed.value.nativeView.addScrollEdgeContainer(header.value.nativeView, 'top')
+    feed.value.nativeView.addScrollEdgeContainer(dock.value.nativeView, 'bottom')
+  }
   Application.on(Application.suspendEvent, suspend)
   Application.on(Application.resumeEvent, resume)
   Application.on(Application.systemAppearanceChangedEvent, appearance)
@@ -343,37 +361,16 @@ onUnmounted(() => {
 </script>
 <template>
   <Page class="conversation" actionBarHidden="true">
-    <GridLayout rows="auto,*,auto">
-      <GridLayout class="top chat-width" columns="48,*,48">
-        <StackLayout
-          col="1"
-          orientation="horizontal"
-          horizontalAlignment="center"
-          verticalAlignment="middle"
-          class="identity"
-        >
-          <Image src="~/assets/flower.png" width="32" height="32" />
-          <Label text="Maya Chen" class="contact" />
-        </StackLayout>
-        <GridLayout
-          col="2"
-          class="circle"
-          accessible="true"
-          accessibilityRole="button"
-          @tap="menu"
-          accessibilityLabel="More options"
-        >
-          <Image width="24" height="24" :src="glyph('more')" />
-        </GridLayout>
-      </GridLayout>
-      <ScrollView row="1" ref="feed" @scroll="scrolled" @layoutChanged="follow()" class="chat-width">
-        <StackLayout class="history" @layoutChanged="follow()">
+    <GridLayout rows="auto,*,auto" :class="{ 'glass-ui': glass }" :iosOverflowSafeAreaEnabled="!glass">
+      <!-- On iOS 26+ the conversation scrolls behind the native glass surfaces. -->
+      <ScrollView iosScrollEdgeEffect="soft" :row="glass ? 0 : 1" :rowSpan="glass ? 3 : 1" ref="feed" @scroll="scrolled" @layoutChanged="follow()" class="chat-width">
+        <StackLayout class="history" :paddingTop="glass ? topHeight : 0" :paddingBottom="glass ? dockHeight + inset + 12 : 12" @layoutChanged="follow()">
           <Label text="Today at 9:41 AM" class="timestamp" textAlignment="center" />
           <GridLayout
             v-for="(m, i) in messages"
             :key="m.id"
             :columns="m.me ? '22*,78*' : '78*,22*'"
-            :class="i && messages[i - 1].me === m.me ? 'compact' : 'separate'"
+            :class="[i && messages[i - 1].me === m.me ? 'compact' : 'separate', { first: i === 0 }]"
           >
             <StackLayout
               :col="m.me ? 1 : 0"
@@ -419,7 +416,31 @@ onUnmounted(() => {
           </GridLayout>
         </StackLayout>
       </ScrollView>
-      <StackLayout row="2" class="dock chat-width" :marginBottom="inset">
+      <GridLayout ref="header" class="top chat-width" columns="48,*,48" @layoutChanged="measureChrome">
+        <component :is="surface"
+          col="1"
+          columns="32,auto"
+          iosGlassEffect="regular"
+          horizontalAlignment="center"
+          verticalAlignment="middle"
+          class="identity"
+        >
+          <Image src="~/assets/flower.png" width="32" height="32" />
+          <Label col="1" text="Maya Chen" class="contact" />
+        </component>
+        <component :is="surface"
+          col="2"
+          :iosGlassEffect="{ variant: 'regular', interactive: true }"
+          class="circle"
+          accessible="true"
+          accessibilityRole="button"
+          @tap="menu"
+          accessibilityLabel="More options"
+        >
+          <Image width="24" height="24" :src="glyph('more')" />
+        </component>
+      </GridLayout>
+      <StackLayout ref="dock" row="2" class="dock chat-width" :marginBottom="inset" @layoutChanged="measureChrome">
         <Label
           v-if="temporary"
           class="notice"
@@ -446,7 +467,7 @@ onUnmounted(() => {
             ><Image :src="glyph('close')" width="24" height="24"
           /></GridLayout>
         </GridLayout>
-        <GridLayout class="composer" columns="44,*,44">
+        <component :is="surface" iosGlassEffect="regular" class="composer" columns="44,*,44">
           <GridLayout
             class="icon"
             col="0"
@@ -508,7 +529,7 @@ onUnmounted(() => {
               height="24"
             />
           </GridLayout>
-        </GridLayout>
+        </component>
       </StackLayout>
       <GridLayout
         v-if="preview"

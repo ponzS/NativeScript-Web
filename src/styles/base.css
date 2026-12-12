@@ -1,8 +1,16 @@
-@layer ns-layout, ns-theme;
+@layer ns-layout, ns-theme, ns-state;
+@layer ns-state {
+  .ns-root [hidden] {
+    display: none;
+  }
+}
 @layer ns-layout {
+  body {
+    margin: 0;
+  }
   .ns-root {
     width: 100%;
-    height: 100dvh;
+    height: var(--ns-viewport-height, 100dvh);
     overflow: hidden;
     isolation: isolate;
     box-sizing: border-box;
@@ -17,8 +25,15 @@
     --ns-horizontal: stretch;
     --ns-vertical: stretch;
   }
-  .ns-root [hidden] {
-    display: none !important;
+  [data-ns-list-space] {
+    position: relative;
+    height: var(--ns-list-height);
+  }
+  [data-ns-list-space] > [data-ns] {
+    position: absolute;
+    top: var(--ns-row-top);
+    height: var(--ns-row-height);
+    width: 100%;
   }
   .ns-root dialog[data-fullscreen] {
     box-sizing: border-box;
@@ -57,6 +72,9 @@
     white-space: nowrap;
     flex: 1;
   }
+  [data-ns='LiquidGlass'],
+  [data-ns='LiquidGlassContainer'],
+  [data-ns='SplitView'],
   [data-ns='GridLayout'],
   [data-ns='RootLayout'],
   [data-ns='ContentView'],
@@ -66,7 +84,14 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
-  :is([data-ns='GridLayout'], [data-ns='RootLayout']) > [data-ns] {
+  :is(
+      [data-ns='GridLayout'],
+      [data-ns='RootLayout'],
+      [data-ns='LiquidGlass'],
+      [data-ns='LiquidGlassContainer'],
+      [data-ns='SplitView']
+    )
+    > [data-ns] {
     grid-area: 1/1;
   }
   [data-ns='AbsoluteLayout'] {

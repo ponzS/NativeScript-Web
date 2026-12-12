@@ -33,7 +33,7 @@
   margin: 8 0 6;
 }
 .history {
-  padding: 0 14 12;
+  padding: 0 14;
 }
 .separate {
   margin-top: 16;
@@ -166,6 +166,18 @@
 }
 .ns-dark .voice {
   color: #a0c6ff;
+}
+.glass-ui .timestamp {
+  margin: 20 0 0;
+}
+.glass-ui .first {
+  margin-top: 10;
+}
+.glass-ui .identity,
+.glass-ui .circle,
+.glass-ui .composer {
+  background-color: transparent;
+  border-width: 0;
 }
 .ns-web .chat-width {
   width: 100%;

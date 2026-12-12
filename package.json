@@ -1,7 +1,7 @@
 {
   "name": "ns-web",
   "version": "1.0.0",
-  "description": "Run NativeScript Vue projects in a browser with Vite and a DOM-backed NativeScript Core",
+  "description": "Run NativeScript projects in a browser with Vite and a DOM-backed NativeScript Core",
   "license": "MIT",
   "repository": "github:ponzS/NativeScript-Web",
   "type": "module",
@@ -19,7 +19,8 @@
   },
   "scripts": {
     "build": "tsc && mkdir -p dist/styles && cp src/styles/*.css dist/styles/ && chmod +x dist/cli/index.js",
-    "check": "tsc --noEmit",
+    "api:update": "node --experimental-strip-types tools/core-api.ts --write",
+    "check": "tsc --noEmit && node --experimental-strip-types tools/core-api.ts",
     "test": "npm run build && node --experimental-strip-types --test --test-concurrency=1 tests/*.test.ts",
     "test:browser": "npm run build && node --experimental-strip-types --test tests/browser.ts",
     "prepack": "npm run build"

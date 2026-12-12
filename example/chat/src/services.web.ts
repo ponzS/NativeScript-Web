@@ -1,6 +1,8 @@
 import type { Message, Request } from './messages'
 import seedAudio from './assets/directions.m4a?url'
 
+export const glass = false
+
 let worker: Worker | undefined
 let seq = 0
 const pending = new Map<number, { resolve: (messages: Message[]) => void; reject: (error: Error) => void }>()

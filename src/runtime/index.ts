@@ -1,11 +1,31 @@
 export * from './view.js'
+export * from './support.js'
+export * from './portable.js'
+export * from './files.js'
+export * from './network.js'
+export * from './images.js'
+export * from './binding.js'
+export * from './helpers.js'
+export * from './animation.js'
+import { layout } from './helpers.js'
+export { Page as PageBase } from './navigation.js'
 export * from './observable.js'
 export * from './controls.js'
 export * from './navigation.js'
 export * from './list.js'
-export { GestureTypes, GestureStateTypes, SwipeDirection, TouchAction } from '../platform/gestures.js'
+export {
+  GestureTypes,
+  GestureStateTypes,
+  SwipeDirection,
+  TouchAction,
+  GestureEvents,
+  GesturesObserver,
+  observe,
+} from '../platform/gestures.js'
 export const isAndroid = false,
   isIOS = false,
+  isVisionOS = false,
+  isApple = false,
   isWeb = true
 export const Device = {
   os: 'Web',
@@ -21,43 +41,23 @@ export const Screen = {
     get heightDIPs() {
       return innerHeight
     },
+    get widthPixels() {
+      return Math.round(innerWidth * devicePixelRatio)
+    },
+    get heightPixels() {
+      return Math.round(innerHeight * devicePixelRatio)
+    },
     get scale() {
       return devicePixelRatio
     },
   },
 }
-export const CoreTypes = {
-  AnimationCurve: { easeInOut: 'ease-in-out', easeOut: 'ease-out', linear: 'linear' },
-  Orientation: { vertical: 'vertical', horizontal: 'horizontal' },
-  Visibility: { visible: 'visible', hidden: 'hidden', collapse: 'collapse' },
-}
-export class Color {
-  readonly hex: string
-  constructor(value: string | number, red?: number, green?: number, blue?: number) {
-    if (typeof value === 'string') this.hex = value
-    else if (red === undefined) this.hex = '#' + (value >>> 0).toString(16).padStart(8, '0')
-    else
-      this.hex =
-        '#' +
-        [value, red, green, blue]
-          .map((n) =>
-            Math.max(0, Math.min(255, Math.round(n ?? 0)))
-              .toString(16)
-              .padStart(2, '0'),
-          )
-          .join('')
-  }
-  toString() {
-    return this.hex
-  }
-  equals(other?: Color) {
-    return this.hex.toLowerCase() === other?.hex.toLowerCase()
-  }
-  static equals(a?: Color, b?: Color) {
-    return a === b || !!a?.equals(b)
-  }
-}
 export const Utils = {
+  layout,
+  isMainThread: () => true,
+  dispatchToMainThread: queueMicrotask,
+  dispatchToUIThread: queueMicrotask,
+  queueMacrotask: (fn: () => void) => setTimeout(fn, 0),
   openUrl(url: string) {
     const u = new URL(url, document.baseURI)
     if (!['https:', 'http:', 'mailto:', 'tel:'].includes(u.protocol)) return false
@@ -98,7 +98,9 @@ export function getAllKeys() {
 export function clear() {
   getAllKeys().forEach(remove)
 }
+export const flush = () => true
 export const ApplicationSettings = {
+  flush,
   setString,
   getString,
   setBoolean,
@@ -111,7 +113,27 @@ export const ApplicationSettings = {
   clear,
 }
 
+export const DialogStrings = {
+  STRING: 'string',
+  PROMPT: 'Prompt',
+  CONFIRM: 'Confirm',
+  ALERT: 'Alert',
+  LOGIN: 'Login',
+  OK: 'OK',
+  CANCEL: 'Cancel',
+}
+export const inputType = {
+  text: 'text',
+  number: 'number',
+  phone: 'phone',
+  decimal: 'decimal',
+  email: 'email',
+  password: 'password',
+}
+export const capitalizationType = { none: 'none', all: 'all', sentences: 'sentences', words: 'words' }
 type Options = {
+  inputType?: string
+  capitalizationType?: string
   title?: string
   message?: string
   okButtonText?: string
@@ -147,7 +169,16 @@ function show(kind: string, options: string | Options) {
     form.append(input)
     fields.push(input)
   }
-  if (kind === 'prompt') field('Text', o.defaultText)
+  if (kind === 'prompt') {
+    field(
+      'Text',
+      o.defaultText,
+      o.inputType === 'phone' ? 'tel' : o.inputType === 'decimal' ? 'text' : o.inputType,
+    )
+    if (o.inputType === 'decimal') fields[0].inputMode = 'decimal'
+    if (o.capitalizationType)
+      fields[0].autocapitalize = o.capitalizationType === 'all' ? 'characters' : o.capitalizationType
+  }
   if (kind === 'login') {
     field('Username', o.userName)
     field('Password', o.password, 'password')

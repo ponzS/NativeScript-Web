@@ -5,105 +5,105 @@
 [![npm 版本](https://img.shields.io/npm/v/ns-web.svg?logo=npm&label=npm)](https://www.npmjs.com/package/ns-web)
 [![MIT 许可证](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-让同一份 NativeScript Vue 源码运行在 **iOS、Android 和 Web** 上。保留现有的应用入口、Vue 组件和样式，无需维护第二套 Web 项目。
+让同一份 NativeScript 源码运行在 **iOS、Android 和 Web** 上。保留现有入口、视图和样式，无需维护第二套 Web 项目。
 
-[![同一聊天页面在 iOS、Android 和 Web 上的运行截图，从左至右依次展示湖景照片与语音消息](docs/images/chat-comparison.png)](example/chat/README.md)
+[![同一段包含湖泊照片和语音的本地聊天，从左到右为 iOS、Android 和 Web](docs/images/chat-comparison.png)](example/chat/README.md)
 
-上图是 [Local Chat 聊天示例](example/chat/README.md)的同一个 Vue 页面，分别运行在 iPhone 模拟器、Android 模拟器和 Chromium 浏览器中。你也可以打开[组件展厅](example/components/README.md)，对比 36 个交互示例在三端的表现。
+[本地聊天](example/chat/README.md)分别运行在 iPhone 模拟器、Android 模拟器和 Chromium 中。iOS 26 及以上版本的顶部控件和输入栏使用原生 Liquid Glass，其他平台使用普通布局容器。
 
 ## 安装
 
-在现有 NativeScript Vue 项目的根目录中，将 CLI 安装为开发依赖：
+在已安装依赖的 NativeScript 项目根目录执行：
 
 ```sh
 npm install -D ns-web
 ```
 
-使用 Node.js 22.12+ 或 24 LTS。已在 `nativescript-vue` 3.1.3 和 `@nativescript/core` 9.1.4 上验证。运行 Web 版本不需要安装移动端 SDK。
+使用 Node.js 22.12+ 或 24 LTS。Web 构建不需要移动端 SDK。Core 参考版本为 `@nativescript/core` 9.1.4。
 
 ## 使用方式
 
-启动开发服务器并在浏览器中打开应用：
-
 ```sh
-npx ns-web dev
+npx ns-web dev       # 启动 Vite 并打开浏览器
+npx ns-web build     # 将静态站点构建到 dist/web/
+npx ns-web preview   # 本地预览生产构建
+npx ns-web doctor    # 检查模块依赖图，不执行应用
 ```
 
-CLI 会读取 `package.json` 和 `nativescript.config.ts`，自动定位应用入口。修改 Vue 模板或样式后，浏览器会热更新。无需手写 `index.html` 或 Vite 配置。
+CLI 读取 `package.json` 和 `nativescript.config.ts`，无需手写 `index.html`、Web 入口或 Vite 配置。`dev --port 8080 --no-open` 指定端口并禁止自动打开浏览器；`dev --host` 允许局域网访问。使用 HTTP(S) 托管 `dist/web/`。默认使用相对路径，可通过 `build --out-dir dist/site --base /app/` 修改输出目录和部署前缀。
 
-构建并预览静态网站：
+### 示例
 
-```sh
-npx ns-web build
-npx ns-web preview
-```
+[示例项目](example/README.md)使用真实的 NativeScript 框架集成。[TypeScript](example/typescript) 直接调用 Core；[Angular](example/angular)、[React](example/react)、[Svelte](example/svelte) 和 [Solid](example/solid) 分别实现同一组交互控件。[Vue 组件展厅](example/vue/README.md)提供 36 个示例，包括布局、导航和对话框。每个项目都有自己的依赖锁文件。示例验证的是具体的编译器和渲染器组合，不代表所有模板和插件均兼容。
 
-将 `dist/web/` 中的文件部署到 HTTP(S) 服务器即可。默认使用相对资源路径，也能部署到子目录。请为构建产物指定独立目录，构建时不会清空无关文件。
+### 覆盖内置 CSS
 
-| 命令 | 用途 |
-| --- | --- |
-| `npx ns-web dev --port 8080 --no-open` | 指定端口，不自动打开浏览器。 |
-| `npx ns-web dev --host` | 允许局域网内的其他设备访问。 |
-| `npx ns-web build --out-dir dist/site --base /app/` | 指定输出目录和部署路径前缀。 |
-| `npx ns-web doctor` | 检查生产构建的模块依赖关系，不写入产物，也不执行原生 API。 |
-
-### 样式
-
-控件默认提供浅色和深色外观。单独覆盖某个属性时，其余默认样式仍然生效。与 `.ns-ios` 和 `.ns-android` 类似，使用 `.ns-web` 就能编写仅在浏览器中生效的样式。
+**所有内置 CSS 都允许重新声明和覆盖。** `base.css` 提供布局和状态规则，`controls.css` 提供控件的浅色和深色默认外观。它们使用具名级联层 `ns-layout`、`ns-theme`、`ns-state`。在 `app.css` 或组件样式中编写普通的、**不放入 `@layer` 的规则**，匹配后就能覆盖内置声明，无需 `!important`。没有重新声明的属性继续使用原来的默认值。
 
 ```css
-Button { background-color: #3754b5; }
+.ns-root { --ns-accent: #3754b5; --ns-corner: 12px; }
+Button { border-radius: 18px; }
 .ns-web .conversation { max-width: 760px; }
 .ns-web.ns-dark .incoming { background-color: #292a2f; }
 ```
 
-支持 Vue 的 `scoped` 样式。`--theme ios` 和 `--theme android` 可以预览不同的控件尺寸和间距，不改变实际运行平台。`--theme unstyled` 移除默认控件外观，保留布局规则。
+`.ns-web` 的用法与 `.ns-ios`、`.ns-android` 一致。全局规则放在应用样式表，作用域样式只影响对应组件。`--theme unstyled` 移除控件主题但保留布局；`--theme ios` 和 `--theme android` 仅预览不同尺寸，不改变平台判断。应用显式设置的视图属性和内联样式遵循内联优先级。覆盖布局、隐藏状态或虚拟列表行尺寸可能改变交互行为。
 
-### 原生插件与配置
+### Web 兼容层
 
-如果插件没有浏览器实现，可以把原生依赖放在 `services.ts` 中，并在 `services.web.ts` 中提供相同的接口。共享组件只需导入 `./services`，Web 构建会优先选择 `.web.ts` 文件。可参考[聊天示例中的媒体与 SQLite 适配](example/chat/src/)。
+**同目录、同文件名，在扩展名前插入 `.web`。** 对应用源码目录内的模块，开发和生产构建都优先选择 Web 文件。共享代码保持原有导入方式，找不到 Web 变体时再使用通用文件。
 
-如果项目使用非标准目录结构，可以按需添加 `ns-web.config.ts`：
+| 共享导入或入口 | Web 优先选择 | 通用文件 |
+| --- | --- | --- |
+| `./services` | `services.web.ts` | `services.ts` |
+| `./homepage` 或 `./homepage.tsx` | `homepage.web.tsx` | `homepage.tsx` |
+| `./home.vue` | `home.web.vue` | `home.vue` |
+| `./Controls.svelte` | `Controls.web.svelte` | `Controls.svelte` |
+| `./feature`（目录） | `feature/index.web.ts` | `feature/index.ts` |
+| 应用样式表 | `app.web.css` | `app.css` |
+
+`home.web.vue` **不会**替换 `homepage.vue`。同样的命名规则适用于 `.js`、`.jsx`、`.mjs`、`.css` 和 `.scss` 导入。同名组件存在歧义时请写明扩展名。Web 变体替换整个模块，不做逐行合并，需要提供相同的对外接口。例如[聊天应用](example/chat/src)只导入 `./services`，原生 SQLite 和音频依赖不进入 `services.web.ts`。
+
+如果依赖库直接导入 Core，可以在可选的 `ns-web.config.ts` 中替换指定导出。要替换整个插件或特定模块路径，使用 `aliases`：
 
 ```ts
 import { defineConfig } from 'ns-web'
 
 export default defineConfig({
-  entry: 'src/app.ts',
-  outDir: 'dist/web',
-  base: './',
-  theme: 'web',
-  server: { port: 5173, open: false },
+  core: { NativeWindow: './src/window.web.ts' },
   aliases: { '@nativescript/example': './src/example.web.ts' }
 })
 ```
 
+`window.web.ts` 必须提供名为 `NativeWindow` 的**具名导出**，实现应用实际使用的操作，不要再从 Core 导入同一个替代项。别名文件需要提供业务代码使用的插件导出。两种配置都不影响原生构建。先用 `doctor` 检查缺失的静态导入，再在浏览器中验证运行时调用。
+
 ## 实现原理
 
-1. **Vite 加载现有应用。** CLI 在内存中提供 HTML 容器和启动模块，不改写业务源码，也不生成第二套项目。
-2. **官方 NativeScript Vue 渲染器创建视图。** 原生构建继续使用 NativeScript Core。构建 Web 版本时，Vite 将应用和渲染器中受支持的 `@nativescript/core` 导入统一指向 TypeScript 实现的 Web Core。此时 `__WEB__` 为真，`__IOS__`、`__APPLE__` 和 `__ANDROID__` 为假。
-3. **浏览器负责布局和渲染。** `Button` 使用 HTML 按钮，`GridLayout` 使用 CSS Grid，`ListView` 只复用可视区域附近的行。Web 运行时将浏览器事件映射回 `tap`、`textChange` 等 NativeScript 事件。
+Vite 在内存中提供 HTML 外壳，加载现有入口。应用既可以直接构造视图，也可以继续使用原来的 NativeScript 渲染器。Web 构建将 Core 导入解析到共享的 TypeScript 运行时。它复用可移植的 Core 模块，把平台操作映射到浏览器 API。`Button` 使用原生 HTML 按钮，`GridLayout` 使用 CSS Grid，`ListView` 复用可见行。浏览器输入通过 `tap`、`textChange` 等 NativeScript 事件传回应用。`__WEB__` 为真，`__IOS__`、`__APPLE__` 和 `__ANDROID__` 为假。
 
 ### 兼容范围
 
-当前运行时支持 NativeScript Core 的部分 API。列表使用固定行高，默认为 48。浏览器历史记录与当前 `Frame` 页面栈同步，刷新后不会自动重建任意 Vue 组件。`HtmlView` 仅支持部分格式标签，`WebView` 使用禁用脚本的沙箱 iframe。仅限原生平台的 SDK 和系统材质效果需要单独提供 Web 替代方案。
+详见 [Core 导出清单](docs/core-api.md)和[设计文档](docs/design.md)。存在同名导出不代表所有方法和行为都已等价。
 
-更多细节见[设计文档](docs/design.md)和[示例运行说明](example/README.md)。
+- `Http` 使用 Fetch，受 CORS 限制。`Connectivity` 提供在线和离线状态；在线但无法识别连接类型时回退为 Wi-Fi。
+- `File` 和 `Folder` 使用按源隔离的虚拟文件系统，适合小文件，受浏览器存储配额限制，不能访问任意设备路径。打包资源请异步读取，图像解码后再获取尺寸。
+- 列表使用固定行高，默认 48。浏览器历史记录跟随当前的 `Frame` 栈，刷新后不能还原任意组件。`HtmlView` 仅支持有限的格式标签，`WebView` 在禁用脚本的沙箱中运行。
+- UIKit、Android SDK 对象和原生二进制需要 [Web 兼容层](#web-兼容层)。布局降级保留内容，不仿造系统材质。框架专属编译、路由和插件需要单独验证。
 
 ### 运行仓库测试
 
 ```sh
 npm ci
+npm run check
 npm test
-npm --prefix example/components ci
-npm --prefix example/chat ci
+for app in typescript vue angular react svelte solid chat; do npm --prefix example/$app ci; done
 npx playwright install chromium webkit
 npm run test:browser
 BROWSER_ENGINE=webkit npm run test:browser
 ```
 
-浏览器测试会在子目录下运行两个示例的生产构建，并使用临时开发项目验证热更新。录音测试使用模拟音频输入。可以通过 `CHROMIUM_PATH` 指定已有的 Chromium 可执行文件。
+测试覆盖子目录生产部署、开发服务器、平台文件、CSS 覆盖、Core 服务、热更新和模拟麦克风输入。可设置 `CHROMIUM_PATH` 使用已有的 Chromium 可执行文件。
 
 ## 开源协议
 
-NativeScript Web 采用 [MIT 许可证](LICENSE)。你可以使用、修改和分发本项目，包括用于商业用途，但需保留版权声明和许可声明。软件按原样提供，不附带任何担保。
+本项目采用 [MIT 许可证](LICENSE)。保留版权和许可声明即可使用、修改和分发，包括商业用途。软件按原样提供，不附带担保。

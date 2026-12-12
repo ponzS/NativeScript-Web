@@ -37,7 +37,9 @@ export function cssValue(key: string, raw: unknown): [string, string] {
   if (prop === 'text-wrap' && /^(true|false)$/.test(value)) value = value === 'true' ? 'pre-wrap' : 'nowrap'
   if (prop === 'visibility' && value === 'collapse') return ['display', 'none']
   if (prop === 'letter-spacing' && /^-?[\d.]+$/.test(value)) value += 'em'
-  if (/^#[\da-f]{8}$/i.test(value)) value = '#' + value.slice(3) + value.slice(1, 3)
+  // Core Color.hex already uses CSS RGBA; legacy NativeScript literals use ARGB.
+  if (raw && typeof raw === 'object' && 'hex' in raw && typeof raw.hex === 'string') value = raw.hex
+  else if (/^#[\da-f]{8}$/i.test(value)) value = '#' + value.slice(3) + value.slice(1, 3)
   return [aliases[prop] ?? prop, value]
 }
 export function tracks(raw: string) {

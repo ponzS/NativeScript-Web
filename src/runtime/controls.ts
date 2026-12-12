@@ -1,17 +1,17 @@
 import { View } from './view.js'
 import { ObservableArray } from './observable.js'
 
-export const assets = new Map<string, string>()
-export function assetURL(value: string) {
-  return assets.get(value) ?? value
-}
-export class Button extends View {
+import { assetURL } from './files.js'
+import { ImageSource, ImageAsset } from './images.js'
+export { assets, assetURL } from './files.js'
+export class TextBase extends View {}
+export class Button extends TextBase {
   constructor() {
     super('button')
     ;(this.element as HTMLButtonElement).type = 'button'
   }
 }
-export class Label extends View {
+export class Label extends TextBase {
   constructor() {
     super('span')
   }
@@ -27,6 +27,12 @@ export class FormattedString extends Label {
   }
 }
 export class Image extends View {
+  get imageSource() {
+    return this.src instanceof ImageSource ? this.src : undefined
+  }
+  set imageSource(value: ImageSource | undefined) {
+    this.src = value
+  }
   constructor() {
     super('img')
     const img = this.element as HTMLImageElement
@@ -38,7 +44,16 @@ export class Image extends View {
   override update(key: string, v: any) {
     const img = this.element as HTMLImageElement
     if (key === 'src') {
-      if (v) img.src = assetURL(String(v))
+      if (v instanceof ImageAsset) {
+        ImageSource.fromAsset(v).then(
+          (source) => {
+            if (this.src === v) img.src = source.toString()
+          },
+          (error) => this.emit('error', { error }),
+        )
+      } else if (typeof v === 'string' && /^(res:\/\/|\/(documents|temp)\/)/.test(v))
+        img.src = ImageSource.fromFileSync(v).toString()
+      else if (v) img.src = assetURL(String(v))
       else img.removeAttribute('src')
     } else if (key === 'stretch')
       img.style.objectFit =
@@ -95,7 +110,8 @@ export class WebView extends View {
 const pad = (n: number) => String(n).padStart(2, '0')
 const dateValue = (d: Date) =>
   `${String(d.getFullYear()).padStart(4, '0')}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-class Input extends View {
+export class EditableTextBase extends TextBase {}
+class Input extends EditableTextBase {
   static textChangeEvent = 'textChange'
   static returnPressEvent = 'returnPress'
   private syncingParts = false
@@ -134,7 +150,12 @@ class Input extends View {
       composing = false
       read()
     })
-    el.addEventListener('input', read)
+    el.addEventListener('input', () => {
+      if (this.updateTextTrigger !== 'focusLost') read()
+    })
+    el.addEventListener('blur', () => {
+      if (this.updateTextTrigger === 'focusLost') read()
+    })
     el.addEventListener('keydown', (event) => {
       const e = event as KeyboardEvent
       if (e.key !== 'Enter' || e.isComposing || composing || e.shiftKey || e.keyCode === 229) return
@@ -162,6 +183,9 @@ class Input extends View {
         break
       case 'checked':
         ;(el as HTMLInputElement).checked = !!v
+        break
+      case 'autocapitalizationType':
+        el.autocapitalize = v === 'all' ? 'characters' : (v ?? 'none')
         break
       case 'autocorrect':
         el.setAttribute('autocorrect', v ? 'on' : 'off')

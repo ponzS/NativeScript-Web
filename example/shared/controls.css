@@ -1,0 +1,62 @@
+Page,
+.canvas {
+  background-color: #f3f5f8;
+  color: #172034;
+}
+.controls {
+  padding: 30 20 42;
+}
+.framework {
+  color: #3156af;
+  font-weight: 600;
+  font-size: 15;
+}
+.title {
+  font-size: 30;
+  font-weight: bold;
+  margin: 5 0 18;
+}
+.group {
+  padding: 16;
+  margin-bottom: 14;
+  border-radius: 16;
+  background-color: #ffffff;
+}
+.heading {
+  font-size: 17;
+  font-weight: 600;
+}
+GridLayout > .heading {
+  vertical-align: middle;
+}
+.result {
+  font-size: 15;
+  color: #536079;
+  margin-top: 10;
+}
+TextField,
+Slider,
+Progress,
+.actions {
+  margin-top: 12;
+}
+.ns-dark Page,
+.ns-dark .canvas,
+.ns-dark.canvas {
+  background-color: #101216;
+  color: #f0f3f9;
+}
+.ns-dark .group {
+  background-color: #20232b;
+}
+.ns-dark .framework {
+  color: #9dbaff;
+}
+.ns-dark .result {
+  color: #bbc5d6;
+}
+.ns-web .controls {
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+}

@@ -5,105 +5,105 @@ English · [简体中文](https://github.com/ponzS/NativeScript-Web/blob/main/RE
 [![npm version](https://img.shields.io/npm/v/ns-web.svg?logo=npm&label=npm)](https://www.npmjs.com/package/ns-web)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/ponzS/NativeScript-Web/blob/main/LICENSE)
 
-Run your NativeScript Vue app on **iOS, Android and the Web** from one codebase. Keep your existing entry point, Vue components and styles. There’s no separate Web project to maintain.
+Run your NativeScript app on **iOS, Android and the Web** from one codebase. Keep your entry point, views and styles. There’s no second Web project to maintain.
 
 [![The same Local Chat conversation with a lake photo and a voice message on iOS, Android and Web, from left to right](https://raw.githubusercontent.com/ponzS/NativeScript-Web/main/docs/images/chat-comparison.png)](https://github.com/ponzS/NativeScript-Web/tree/main/example/chat)
 
-The [Local Chat example](https://github.com/ponzS/NativeScript-Web/tree/main/example/chat) above uses the same Vue page on an iPhone simulator, an Android emulator and Chromium. Explore the [control gallery](https://github.com/ponzS/NativeScript-Web/tree/main/example/components) to compare 36 interactive examples across platforms.
+[Local Chat](https://github.com/ponzS/NativeScript-Web/tree/main/example/chat) running on an iPhone simulator, an Android emulator and Chromium. On iOS 26+, the header and composer use native Liquid Glass. Other platforms use ordinary layout containers.
 
 ## Installation
 
-From the root of an existing NativeScript Vue project, install the CLI as a development dependency:
+From an existing NativeScript project with its dependencies installed:
 
 ```sh
 npm install -D ns-web
 ```
 
-Use Node.js 22.12+ or 24 LTS. Tested with `nativescript-vue` 3.1.3 and `@nativescript/core` 9.1.4. You don’t need a mobile SDK to run the Web build.
+Use Node.js 22.12+ or 24 LTS. No mobile SDK is needed for the Web build. The reference version is `@nativescript/core` 9.1.4.
 
 ## Usage
 
-Start the development server and open the app in your browser:
-
 ```sh
-npx ns-web dev
+npx ns-web dev       # Start Vite and open a browser
+npx ns-web build     # Build a static site in dist/web/
+npx ns-web preview   # Serve the production build locally
+npx ns-web doctor    # Check the module graph without running the app
 ```
 
-The CLI reads `package.json` and `nativescript.config.ts` to find your app. Changes to Vue templates and styles update in the browser. No `index.html` or Vite configuration is required.
+The CLI reads `package.json` and `nativescript.config.ts`. No `index.html`, Web entry point or Vite config is required. Use `dev --port 8080 --no-open` to choose a port, or `dev --host` for LAN access. Deploy `dist/web/` over HTTP(S). The default base is relative; use `build --out-dir dist/site --base /app/` to change it.
 
-Build and preview a static site:
+### Examples
 
-```sh
-npx ns-web build
-npx ns-web preview
-```
+The [examples](https://github.com/ponzS/NativeScript-Web/tree/main/example) use real NativeScript integrations. Start with [TypeScript](https://github.com/ponzS/NativeScript-Web/tree/main/example/typescript) for Core without a framework. Compare the same interactive controls in [Angular](https://github.com/ponzS/NativeScript-Web/tree/main/example/angular), [React](https://github.com/ponzS/NativeScript-Web/tree/main/example/react), [Svelte](https://github.com/ponzS/NativeScript-Web/tree/main/example/svelte) and [Solid](https://github.com/ponzS/NativeScript-Web/tree/main/example/solid). The [Vue gallery](https://github.com/ponzS/NativeScript-Web/tree/main/example/vue) has 36 entries, including layouts, navigation and dialogs. Each project pins its own dependencies. These examples demonstrate specific compiler and renderer combinations, not every template or plugin.
 
-Deploy the contents of `dist/web/` over HTTP(S). The default relative base also works under a subdirectory. Use a dedicated output directory: builds do not clear unrelated files.
+### Overriding built-in CSS
 
-| Command | Purpose |
-| --- | --- |
-| `npx ns-web dev --port 8080 --no-open` | Use a specific port without opening the browser. |
-| `npx ns-web dev --host` | Allow devices on your local network to connect. |
-| `npx ns-web build --out-dir dist/site --base /app/` | Set the output directory and deployment URL prefix. |
-| `npx ns-web doctor` | Check the production module graph without writing files. This does not execute native APIs. |
-
-### Styling
-
-Controls have light and dark defaults. Override one property without losing the others. Use `.ns-web` for browser-only rules, just as you would use `.ns-ios` or `.ns-android` for native styles.
+**All built-in CSS is overridable.** `base.css` supplies layout and state rules; `controls.css` supplies light and dark control defaults. They use named cascade layers (`ns-layout`, `ns-theme`, `ns-state`). Put ordinary, **unlayered** rules in `app.css` or a component stylesheet. A matching declaration wins over the built-in layers without `!important`. Properties you don’t set keep their defaults.
 
 ```css
-Button { background-color: #3754b5; }
+.ns-root { --ns-accent: #3754b5; --ns-corner: 12px; }
+Button { border-radius: 18px; }
 .ns-web .conversation { max-width: 760px; }
 .ns-web.ns-dark .incoming { background-color: #292a2f; }
 ```
 
-Scoped Vue styles work too. `--theme ios` and `--theme android` preview different proportions without changing the platform. `--theme unstyled` keeps layout rules but removes the default control theme.
+Use `.ns-web` like `.ns-ios` or `.ns-android`. Global rules belong in the app stylesheet; scoped styles apply to their component. `--theme unstyled` removes the control theme but keeps layout. `--theme ios` and `--theme android` preview proportions without changing the platform. Explicit view properties and inline styles follow normal inline precedence. Overriding layout, hidden state or virtual row geometry can change behavior.
 
-### Native plugins and configuration
+### Web adapters
 
-If a plugin has no browser implementation, put the native import in `services.ts` and provide the same interface in `services.web.ts`. Import `./services` from your shared component. The Web build selects the `.web.ts` file first. See how [Local Chat handles media and SQLite](https://github.com/ponzS/NativeScript-Web/tree/main/example/chat/src).
+**Same path, same base name, `.web` before the extension.** In the app source directory, both development and production prefer the Web variant. Keep imports in shared code unchanged. If the variant is missing, the common file is used.
 
-For a nonstandard project, you can add `ns-web.config.ts`:
+| Shared import or entry | Web chooses first | Common file |
+| --- | --- | --- |
+| `./services` | `services.web.ts` | `services.ts` |
+| `./homepage` or `./homepage.tsx` | `homepage.web.tsx` | `homepage.tsx` |
+| `./home.vue` | `home.web.vue` | `home.vue` |
+| `./Controls.svelte` | `Controls.web.svelte` | `Controls.svelte` |
+| `./feature` (directory) | `feature/index.web.ts` | `feature/index.ts` |
+| App stylesheet | `app.web.css` | `app.css` |
+
+`home.web.vue` does **not** replace `homepage.vue`. The same convention applies to `.js`, `.jsx`, `.mjs`, `.css` and `.scss` imports. Use explicit extensions to disambiguate components. A variant replaces the module, not individual lines; export the same interface. For example, [Chat](https://github.com/ponzS/NativeScript-Web/tree/main/example/chat/src) imports `./services` and keeps native SQLite and audio imports out of `services.web.ts`.
+
+If a library imports Core directly, replace a named export in an optional `ns-web.config.ts`. Use `aliases` for a whole plugin or a specific module path:
 
 ```ts
 import { defineConfig } from 'ns-web'
 
 export default defineConfig({
-  entry: 'src/app.ts',
-  outDir: 'dist/web',
-  base: './',
-  theme: 'web',
-  server: { port: 5173, open: false },
+  core: { NativeWindow: './src/window.web.ts' },
   aliases: { '@nativescript/example': './src/example.web.ts' }
 })
 ```
 
+`window.web.ts` must export a **named** `NativeWindow` implementing the operations your app needs. Do not reimport that same replacement from Core. The alias file must provide the plugin exports your code uses. Neither setting changes native builds. Run `doctor` to catch missing imports, then test runtime calls in the browser.
+
 ## How it works
 
-1. **Vite loads the existing app.** The CLI provides an HTML shell and startup module in memory. It doesn’t rewrite your source files or generate a second project.
-2. **The official NativeScript Vue renderer creates views.** Native builds still use NativeScript Core. For Web, Vite resolves supported `@nativescript/core` imports in both your app and the renderer to a TypeScript implementation. `__WEB__` is true; `__IOS__`, `__APPLE__` and `__ANDROID__` are false.
-3. **The browser renders the views.** A `Button` uses an HTML button, `GridLayout` uses CSS Grid, and `ListView` reuses a window of rows. The Web runtime maps browser events back to NativeScript events such as `tap` and `textChange`.
+Vite provides the HTML shell in memory and loads the existing entry. Your app can construct views directly or use its NativeScript renderer. Web builds resolve Core imports to a shared TypeScript runtime. It reuses portable Core modules and maps platform operations to browser APIs. A `Button` uses a real HTML button, `GridLayout` uses CSS Grid, and `ListView` recycles visible rows. Browser input flows back through NativeScript events such as `tap` and `textChange`. `__WEB__` is true; `__IOS__`, `__APPLE__` and `__ANDROID__` are false.
 
 ### Compatibility
 
-The runtime covers a subset of NativeScript Core. Lists use fixed-height rows (48 by default). Browser history follows the live `Frame` stack but cannot recreate arbitrary Vue components after a reload. `HtmlView` supports a restricted set of formatting tags, and `WebView` uses a sandboxed iframe without scripts. Native-only SDKs and platform materials require explicit Web alternatives.
+See the [Core export inventory](https://github.com/ponzS/NativeScript-Web/blob/main/docs/core-api.md) and [design](https://github.com/ponzS/NativeScript-Web/blob/main/docs/design.md). A matching export is not a guarantee of full API parity.
 
-See the [design document](https://github.com/ponzS/NativeScript-Web/blob/main/docs/design.md) and [example setup](https://github.com/ponzS/NativeScript-Web/tree/main/example) for details.
+- `Http` uses Fetch and obeys CORS. `Connectivity` reports online/offline; an unknown online transport falls back to Wi-Fi.
+- `File` and `Folder` use a virtual filesystem backed by origin-local storage for small files, subject to browser quotas. They cannot read arbitrary device paths. Use asynchronous reads for bundled assets. Wait for image decoding before reading dimensions.
+- Lists require fixed-height rows (48 by default). Browser history tracks the live `Frame` stack, not arbitrary components after a reload. `HtmlView` limits formatting; `WebView` uses a script-free sandbox.
+- UIKit, Android SDK objects and native binaries need [Web adapters](#web-adapters). Layout fallbacks preserve content, not native materials. Framework-specific compilation, routing and plugins need separate verification.
 
-### Running the repository tests
+### Repository tests
 
 ```sh
 npm ci
+npm run check
 npm test
-npm --prefix example/components ci
-npm --prefix example/chat ci
+for app in typescript vue angular react svelte solid chat; do npm --prefix example/$app ci; done
 npx playwright install chromium webkit
 npm run test:browser
 BROWSER_ENGINE=webkit npm run test:browser
 ```
 
-The browser tests run both production apps under a subdirectory and a development fixture with hot updates. They use simulated microphone input. Set `CHROMIUM_PATH` to use an existing Chromium executable.
+Tests cover production apps under a subdirectory, development servers, platform files, CSS overrides, Core services, hot updates and simulated microphone input. Set `CHROMIUM_PATH` to use an existing Chromium executable.
 
 ## License
 
-NativeScript Web is released under the [MIT License](https://github.com/ponzS/NativeScript-Web/blob/main/LICENSE). You may use, modify and distribute it, including commercially, provided you retain the copyright and permission notices. The software is provided without warranty.
+[MIT](https://github.com/ponzS/NativeScript-Web/blob/main/LICENSE). You may use, modify and distribute the software, including commercially, provided you retain the copyright and permission notices. The software is provided without warranty.

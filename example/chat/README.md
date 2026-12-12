@@ -1,6 +1,6 @@
 # Chat with Maya
 
-[Run the examples](../README.md) · [Native controls](../components/README.md) · [Runtime design](../../docs/design.md)
+[Run the examples](../README.md) · [Native controls](../vue/README.md) · [Runtime design](../../docs/design.md)
 
 Open a local conversation with Maya Chen about tomorrow’s trip to the lake. Play the voice message for directions, then reply to “What time should we meet?” There is no account, server, real recipient or automatic reply. Your messages and attachments stay on your device.
 
@@ -13,7 +13,7 @@ Open a local conversation with Maya Chen about tomorrow’s trip to the lake. Pl
 
 ## How it works
 
-All platforms share [Chat.vue](src/Chat.vue), [the message model and SQL](src/messages.ts), and [the stylesheet](src/app.css). The design draws on MoxChat’s grouped bubbles and composer without using its accounts, network or React Native code. A fixed header and composer surround a single scrolling message stream. On wide screens `.ns-web` limits the reading width. On iOS the composer responds to keyboard frame changes; Android uses window resizing; Web follows the visual viewport.
+All platforms share [Chat.vue](src/Chat.vue), [the message model and SQL](src/messages.ts), and [the stylesheet](src/app.css). The design draws on MoxChat’s grouped bubbles and composer without using its accounts, network or React Native code. A fixed header and composer surround a single scrolling message stream. On wide screens `.ns-web` limits the reading width. On iOS 26+, the profile, menu and composer use NativeScript’s native `LiquidGlass` and the message stream scrolls beneath them. Earlier iOS versions, Android and Web use `GridLayout` instead. The composer follows keyboard frame changes on iOS, window resizing on Android and the visual viewport on Web.
 
 | Capability | iOS and Android | Web |
 | --- | --- | --- |

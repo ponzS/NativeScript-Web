@@ -43,7 +43,7 @@ async function serve(root: string, options: WebConfig, vite: InlineConfig) {
 }
 
 const version = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version
-const cli = new Command('ns-web').version(version).description('NativeScript Vue on the Web')
+const cli = new Command('ns-web').version(version).description('NativeScript on the Web')
 for (const [name, description] of Object.entries({
   dev: 'Start Vite with hot updates',
   build: 'Create a static Web build',
@@ -71,12 +71,12 @@ for (const [name, description] of Object.entries({
       ...overrides,
       server: Object.fromEntries(Object.entries({ host, port, open }).filter(([, v]) => v !== undefined)),
     }
-    const { root, entry, version, vite, outDir } = await projectConfig(
+    const { root, entry, framework, version, vite, outDir } = await projectConfig(
       process.cwd(),
       name === 'dev' ? 'serve' : 'build',
       config,
     )
-    console.log(`\n  ns-web ${name} · NativeScript Vue ${version} · ${relative(root, entry)} · DOM\n`)
+    console.log(`\n  ns-web ${name} · ${framework} ${version} · ${relative(root, entry)} · DOM\n`)
     if (name === 'dev') {
       await serve(root, config, vite)
     } else if (name === 'preview') {
@@ -102,6 +102,10 @@ for (const [name, description] of Object.entries({
 }
 cli.parseAsync().catch((error) => {
   console.error(`ns-web: ${error.message}`)
+  if (/MISSING_EXPORT|not exported by|NSWEB_UNSUPPORTED_CORE/i.test(error.message))
+    console.error(
+      'Wrap the import in a matching .web.ts module, or provide the named export via core in ns-web.config.ts. For a whole module use aliases.',
+    )
   if (/port .*in use/i.test(error.message))
     console.error('Choose a different --port or omit --port to select an available one.')
   process.exitCode = 1
