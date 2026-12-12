@@ -65,7 +65,7 @@ dist/web/
 
 产物可由静态 HTTP 服务直接托管，不需要 NativeScript SDK 或常驻 Node.js 服务。构建只管理自己的输出目录，不能清空整个 `dist/` 或修改原生项目。成功时显示输出路径、耗时和产物大小；失败时返回非零退出码。
 
-npm 包名为 `@ponzs/ns-web`，可执行文件名为 `ns-web`。项目通过 `npm install -D @ponzs/ns-web` 安装后使用 `npx ns-web dev`，团队和 CI 可通过锁文件固定版本。未安装时可用 `npx @ponzs/ns-web dev`。CLI 临时安装位置不能成为应用依赖的解析根目录。
+npm 包名为 `nativescript-web`，可执行文件名为 `ns-web`。项目通过 `npm install -D nativescript-web` 安装后使用 `npx ns-web dev`，团队和 CI 可通过锁文件固定版本。未安装时可用 `npx nativescript-web dev`。CLI 临时安装位置不能成为应用依赖的解析根目录。
 
 ### 2.2 命令选项与配置
 
@@ -138,7 +138,7 @@ NativeScript Vue 节点上的 `nativeView` 在这里应指向 **Web Core 的 Vie
 
 ## 4. 工程架构
 
-项目对外发布一个 npm 包 `@ponzs/ns-web`。CLI、构建插件、运行时、平台适配器和示例的程序逻辑统一使用 TypeScript。源码按职责分目录，不为每个目录单独发布包。模板、JSX 或直接构造 View 的代码描述页面结构，CSS 描述控件预设和应用外观。
+项目对外发布一个 npm 包 `nativescript-web`。CLI、构建插件、运行时、平台适配器和示例的程序逻辑统一使用 TypeScript。源码按职责分目录，不为每个目录单独发布包。模板、JSX 或直接构造 View 的代码描述页面结构，CSS 描述控件预设和应用外观。
 
 ```text
 NativeScript-Web/

@@ -2,7 +2,7 @@
 
 English · [简体中文](https://github.com/ponzS/NativeScript-Web/blob/main/README_ZH.md)
 
-[![npm version](https://img.shields.io/npm/v/@ponzs/ns-web.svg?logo=npm&label=npm)](https://www.npmjs.com/package/@ponzs/ns-web)
+[![npm version](https://img.shields.io/npm/v/nativescript-web.svg?logo=npm&label=npm)](https://www.npmjs.com/package/nativescript-web)
 [![MIT License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/ponzS/NativeScript-Web/blob/main/LICENSE)
 
 Run your NativeScript app on **iOS, Android and the Web** from one codebase. Keep your entry point, views and styles. There’s no second Web project to maintain.
@@ -16,7 +16,7 @@ Run your NativeScript app on **iOS, Android and the Web** from one codebase. Kee
 From an existing NativeScript project with its dependencies installed:
 
 ```sh
-npm install -D @ponzs/ns-web
+npm install -D nativescript-web
 ```
 
 Use Node.js 22.12+ or 24 LTS. No mobile SDK is needed for the Web build. The reference version is `@nativescript/core` 9.1.4.
@@ -67,7 +67,7 @@ Use `.ns-web` like `.ns-ios` or `.ns-android`. Global rules belong in the app st
 If a library imports Core directly, replace a named export in an optional `ns-web.config.ts`. Use `aliases` for a whole plugin or a specific module path:
 
 ```ts
-import { defineConfig } from '@ponzs/ns-web'
+import { defineConfig } from 'nativescript-web'
 
 export default defineConfig({
   core: { NativeWindow: './src/window.web.ts' },

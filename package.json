@@ -1,5 +1,5 @@
 {
-  "name": "@ponzs/ns-web",
+  "name": "nativescript-web",
   "version": "1.0.0",
   "description": "Run NativeScript projects in a browser with Vite and a DOM-backed NativeScript Core",
   "license": "MIT",

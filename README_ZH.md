@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-[![npm 版本](https://img.shields.io/npm/v/@ponzs/ns-web.svg?logo=npm&label=npm)](https://www.npmjs.com/package/@ponzs/ns-web)
+[![npm 版本](https://img.shields.io/npm/v/nativescript-web.svg?logo=npm&label=npm)](https://www.npmjs.com/package/nativescript-web)
 [![MIT 许可证](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 让同一份 NativeScript 源码运行在 **iOS、Android 和 Web** 上。保留现有入口、视图和样式，无需维护第二套 Web 项目。
@@ -16,7 +16,7 @@
 在已安装依赖的 NativeScript 项目根目录执行：
 
 ```sh
-npm install -D @ponzs/ns-web
+npm install -D nativescript-web
 ```
 
 使用 Node.js 22.12+ 或 24 LTS。Web 构建不需要移动端 SDK。Core 参考版本为 `@nativescript/core` 9.1.4。
@@ -67,7 +67,7 @@ Button { border-radius: 18px; }
 如果依赖库直接导入 Core，可以在可选的 `ns-web.config.ts` 中替换指定导出。要替换整个插件或特定模块路径，使用 `aliases`：
 
 ```ts
-import { defineConfig } from '@ponzs/ns-web'
+import { defineConfig } from 'nativescript-web'
 
 export default defineConfig({
   core: { NativeWindow: './src/window.web.ts' },
