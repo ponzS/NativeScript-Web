@@ -15,7 +15,7 @@
     "@nativescript-community/sqlite": "4.1.2"
   },
   "devDependencies": {
-    "ns-web": "file:../..",
+    "@ponzs/ns-web": "file:../..",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "@nativescript/webpack": "5.0.43",
     "@nativescript/types": "^9.0.0",

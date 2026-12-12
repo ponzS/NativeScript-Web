@@ -14,7 +14,7 @@
     "@nativescript/types": "^9.0.0",
     "@nativescript/webpack": "5.0.43",
     "typescript": "~6.0.0",
-    "ns-web": "file:../..",
+    "@ponzs/ns-web": "file:../..",
     "@nativescript/ios": "9.1.1",
     "@nativescript/android": "9.1.3",
     "@types/node": "^24.0.0"
